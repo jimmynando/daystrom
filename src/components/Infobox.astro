@@ -14,8 +14,11 @@ const { title, kind, color = "var(--header)" } = Astro.props;
 ---
 
 <aside class="infobox">
-  <div class="ib-title">{title}</div>
-  <div class="ib-band" style={`--band: ${color}`}>
+  <!-- Title and band repeat the page heading: left out of search excerpts. -->
+  <div class="ib-title" data-pagefind-ignore>
+    {title}
+  </div>
+  <div class="ib-band" style={`--band: ${color}`} data-pagefind-ignore>
     {kind}
   </div>
   <table>

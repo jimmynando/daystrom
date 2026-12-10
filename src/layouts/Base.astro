@@ -39,6 +39,16 @@ const series = seriesInOrder(db);
         <a class="logo" href="/">
           Daystrom<small>The Star Trek database</small>
         </a>
+        <form class="search" action="/search/" method="get" role="search">
+          <input
+            type="search"
+            name="q"
+            id="site-search"
+            placeholder="Search episodes, characters, ships…"
+            aria-label="Search"
+          />
+          <kbd title="Press / to search">/</kbd>
+        </form>
         <button class="theme-toggle" type="button" id="theme-toggle">
           Dark mode
         </button>
@@ -52,6 +62,7 @@ const series = seriesInOrder(db);
         <a href="/episodes/">Episode guide</a>
         <a href="/ships/">Starship registry</a>
         <a href="/timeline/">Timeline</a>
+        <a href="/search/">Search</a>
         {series.length > 0 && (
           <>
             <h4>Series</h4>
@@ -62,13 +73,15 @@ const series = seriesInOrder(db);
             ))}
           </>
         )}
+        <h4>About</h4>
+        <a href="/attribution/">Attribution</a>
       </nav>
 
       <main>
         <slot />
         <footer>
           Daystrom · Data from STAPI, derived from Memory Alpha (CC BY-NC) · A non-commercial fan
-          project with no affiliation to Paramount.
+          project with no affiliation to Paramount · <a href="/attribution/">Attribution</a>
         </footer>
       </main>
     </div>
@@ -92,6 +105,14 @@ const series = seriesInOrder(db);
         label();
       });
       label();
+
+      // "/" jumps to the search box, unless you're already typing somewhere.
+      document.addEventListener("keydown", (e) => {
+        const typing = e.target.closest?.("input, textarea, select, [contenteditable]");
+        if (e.key !== "/" || typing || e.ctrlKey || e.metaKey || e.altKey) return;
+        e.preventDefault();
+        document.getElementById("site-search").focus();
+      });
     </script>
   </body>
 </html>

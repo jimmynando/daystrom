@@ -9,20 +9,32 @@ interface Props {
   title: string;
   kind: string;
   summary?: string | null;
+  /** Type for the search filter, if it should differ from `kind` (e.g. every person is "Person"). */
+  searchType?: string;
 }
 
-const { title, kind, summary } = Astro.props;
+const { title, kind, summary, searchType = kind } = Astro.props;
 ---
 
 <Base title={title} description={summary ?? undefined}>
-  <article class="entity">
+  <!-- Only record pages are indexed for search (see the pagefind step in npm run build). -->
+  <article
+    class="entity"
+    data-pagefind-body
+    data-pagefind-filter={`type:${searchType}`}
+    data-pagefind-meta={`type:${searchType}`}
+  >
     <h1>{title}</h1>
-    <div class="tagline">{kind} · From Daystrom, the Star Trek database</div>
+    <div class="tagline" data-pagefind-ignore>
+      {kind} · From Daystrom, the Star Trek database
+    </div>
     <slot name="infobox" />
     {summary && (
       <>
         <p class="lead">{summary}</p>
-        <p class="generated">This summary is generated from structured data.</p>
+        <p class="generated" data-pagefind-ignore>
+          This summary is generated from structured data.
+        </p>
       </>
     )}
     <slot />
