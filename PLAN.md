@@ -1,6 +1,6 @@
 # Plan: Daystrom, a faster, more connected Star Trek encyclopedia (portfolio project)
 
-**Status (2026-12-10):** step 1 (scaffold) is done on `feat/mvp`. The layout is still a first draft (see "Layout" below).
+**Status (2026-12-10):** steps 1 (scaffold) and 2 (STAPI client) are done. The layout is still a first draft (see "Layout" below).
 
 ## Context
 Memory Alpha is the main Star Trek fan wiki. It's thorough, but it runs on Fandom, which means it is cluttered with ads, slow, and built around long articles. Its data is hard to browse by *connection*: who appeared with whom, which ships belong to which class, and what happened when.
@@ -55,6 +55,7 @@ daystrom/
 1. **Scaffold.** `npm create astro@latest` (minimal template, TypeScript strict), then add eslint, prettier and vitest, and `git init` on `feat/mvp`.
 2. **Data client** (`scripts/lib/stapi.ts`). This covers paging through `/search`, getting full records by `uid`, a throttle of about 4 requests per second, retries on 5xx errors and timeouts, and a custom User-Agent with a generic project name.
 3. **Snapshot** (`npm run snapshot`). This covers series, seasons, episodes, movies, characters, species, spacecraft, spacecraft classes, organizations and performers (about 18k full records). It saves one file per record and skips files already on disk, so an interrupted run can resume. A full run takes about 1–1.5 hours, once. A `--limit` flag gives quick dev runs.
+   STAPI takes about 1.2–1.6 s to answer each request (measured on 2026-12-10), so one request at a time would take about 6.5 hours. The snapshot therefore keeps about 5 requests in flight at once, and the client's shared throttle still caps the total at 4 per second.
 4. **Derive** (`npm run derive`). This builds the views STAPI doesn't provide directly:
    - an episode guide list (series, season, number, air date, in-universe year)
    - character co-appearances (characters who share episodes, with counts)
