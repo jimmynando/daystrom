@@ -1,6 +1,6 @@
 # Plan: Daystrom, a faster, more connected Star Trek encyclopedia (portfolio project)
 
-**Status (2026-12-10):** steps 1 (scaffold), 2 (STAPI client) and 3 (snapshot script) are done. Only a small `--limit 20` snapshot has been downloaded; the full one is still to run. The layout is still a first draft (see "Layout" below).
+**Status (2026-12-10):** steps 1 (scaffold), 2 (STAPI client), 3 (snapshot script) and 4 (derive) are done. Only a small `--limit 20` snapshot has been downloaded; the full one is still to run. The layout is still a first draft (see "Layout" below).
 
 ## Context
 Memory Alpha is the main Star Trek fan wiki. It's thorough, but it runs on Fandom, which means it is cluttered with ads, slow, and built around long articles. Its data is hard to browse by *connection*: who appeared with whom, which ships belong to which class, and what happened when.
@@ -60,9 +60,10 @@ daystrom/
    Size, measured from the `--limit 20` run: about 60–100 MB of JSON over about 19,000 requests, most of it episodes. Run it on a network where that's fine; it can be stopped and resumed.
 4. **Derive** (`npm run derive`). This builds the views STAPI doesn't provide directly:
    - an episode guide list (series, season, number, air date, in-universe year)
-   - character co-appearances (characters who share episodes, with counts)
-   - a ship registry (class, owner, operator, status) plus a class → ships index
+   - character co-appearances (characters who share episodes or movies, with counts). These are built from each episode's and movie's `characters` list, because STAPI's per-character `episodes` lists are incomplete. The top 10 per character are stored as `[uid, count]`, with no names; pages look up names.
+   - a ship registry (class, owner, operator, status). There's no separate class → ships index, because v2 class records already include their own `spacecrafts` list.
    - timeline entries (in-universe year and air date for episodes and movies)
+   - Files use one JSON entry per line, which keeps them compact and their git diffs readable.
 5. **Pages and layout.** Follow the "Layout" section below: a classic wiki look with the Daystrom style (original colors, not copied from the shows). Each entity page has an infobox, linked related entities, and "appears in" lists. Missing data is hidden rather than shown as "null".
 6. **Explore features:**
    - **Episode guide:** filter by series, season and year, and sort by air date or in-universe date.
@@ -94,6 +95,8 @@ Draft 1 mockup: `mockups/layout-draft-1.html` (open it in a browser and use the 
 3. Should the infobox sit beside the article, or come first?
 4. Should we compare two or three style directions (denser, more spacious, more sci-fi) before deciding?
 5. Pages not mocked yet: species, series, people, timeline, search results and attribution.
+6. Timeline placement of time-travel stories: STAPI gives a year range, so *The Voyage Home* is 1986–2286 and *Star Trek* (2009) is 2233–2387. For now we sort by the first year. Should we show the range, or pick a main year? This is for step 6.
+7. People pages: writers and directors are STAPI "staff" (`STMA…` uids), and staff isn't in the snapshot yet. Should step 5 add staff to the snapshot, or build crew pages from the details embedded in episode records?
 
 ## Images and assets
 **The rule:** no copyrighted Star Trek images. STAPI has no images. Screenshots, promo photos, logos and ship renders belong to Paramount. Memory Alpha's images are used there under "fair use" and aren't covered by its CC BY-NC license, so we don't reuse them.
