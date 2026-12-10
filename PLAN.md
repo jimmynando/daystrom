@@ -1,6 +1,6 @@
 # Plan: Daystrom, a faster, more connected Star Trek encyclopedia (portfolio project)
 
-**Status (2026-12-10):** steps 1–6 are done: the scaffold, the STAPI client, the snapshot script, derive, the pages and layout, and the explore features. Only a small `--limit 20` snapshot has been downloaded; the full one is still to run. The layout is still a first draft (see "Layout" below).
+**Status (2026-12-10):** steps 1–8 (the whole MVP) are done and tested on a `--limit 20` sample. What's left is the full snapshot, then a check with real data (see "Verification"). Only a small `--limit 20` snapshot has been downloaded; the full one is still to run. The layout is still a first draft (see "Layout" below).
 
 ## Context
 Memory Alpha is the main Star Trek fan wiki. It's thorough, but it runs on Fandom, which means it is cluttered with ads, slow, and built around long articles. Its data is hard to browse by *connection*: who appeared with whom, which ships belong to which class, and what happened when.
@@ -65,7 +65,7 @@ daystrom/
    - timeline entries (in-universe year and air date for episodes and movies)
    - Files use one JSON entry per line, which keeps them compact and their git diffs readable.
 5. **Pages and layout.** Follow the "Layout" section below: a classic wiki look with the Daystrom style (original colors, not copied from the shows). Each entity page has an infobox, linked related entities, and "appears in" lists. Missing data is hidden rather than shown as "null".
-   Done for every type: series, episodes, films, characters, species, organizations, ships, ship classes and people (performers and crew), plus the home page, a plain episode guide and the registry table. These are left for later: type icons in the infobox band (Lucide), which is just text for now; the header search box (step 7); and the attribution page (step 8).
+   Done for every type: series, episodes, films, characters, species, organizations, ships, ship classes and people (performers and crew), plus the home page, a plain episode guide and the registry table. These are left for later: type icons in the infobox band (Lucide), which is just text for now; and the header search box and attribution page, which are now done (steps 7 and 8).
 6. **Explore features:**
    - **Episode guide:** filter by series, season and year, and sort by air date or in-universe date.
    - **Starship registry:** filter by class, owner and status, and click through to each class.
@@ -73,7 +73,9 @@ daystrom/
    - Done. All three list pages share one `TableFilters` component: plain TypeScript in an Astro `<script>` tag, with no UI framework. Options that would show nothing are greyed out, filters are saved in the URL so links can be shared, and without JavaScript the full table still shows. The episode guide also filters by in-universe century. Time-travel stories show their year range and are placed by their earliest year (decided on 2026-12-10).
    - Hover previews are done too. Each link carries a one-line `data-preview` built at build time, and one page-wide script shows it as a card on hover or keyboard focus. Links inside tables have no preview.
 7. **Search.** Run Pagefind after `astro build`, and add a search box in the header with a keyboard shortcut (`/`).
+   Done. `npm run build` runs `pagefind --site dist`. Only record pages are indexed (`data-pagefind-body`), so the big list tables don't match every search. Long link lists have a low weight, and the taglines, infobox titles and pager are left out. The `/search/` page uses Pagefind's Component UI, which is its recommended UI since 1.5, with a "type" filter. Its `--pf-*` colours point at the site's theme variables, so light and dark both work. Search needs a build, so it works with `npm run preview` but not with `npm run dev`.
 8. **Attribution page.** STAPI's data is derived from Memory Alpha, which is licensed CC BY-NC. The page credits both, links to them, and states that this is a non-commercial fan project with no affiliation to Paramount.
+   Done at `/attribution/`, linked from the sidebar and the footer. It shows the record count and the snapshot date. **To check before deploying:** the exact Memory Alpha licence version. The page says "CC BY-NC" and links to Memory Alpha's copyright page, because that page couldn't be fetched from here (TLS error) to confirm the version.
 
 ## Layout (draft, not final)
 Draft 1 mockup: `mockups/layout-draft-1.html` (open it in a browser and use the bar at the top to switch pages). It uses sample data that hasn't been checked. It's a throwaway file: only the decisions carry over to the Astro build.

@@ -1,0 +1,82 @@
+---
+/**
+ * Search, using Pagefind's Component UI (its recommended UI since 1.5). The index and these
+ * components (dist/pagefind/) are written by the pagefind step of `npm run build`, so search works
+ * in `npm run build && npm run preview`, not in dev.
+ */
+import Base from "../layouts/Base.astro";
+---
+
+<Base title="Search">
+  <h1>Search</h1>
+  <div class="tagline">
+    Episodes, films, characters, starships, species, organizations and people
+  </div>
+
+  <div id="search">
+    <pagefind-input placeholder="Search episodes, characters, ships…" autofocus></pagefind-input>
+    <pagefind-summary></pagefind-summary>
+    <div class="search-layout">
+      <pagefind-filter-pane></pagefind-filter-pane>
+      <pagefind-results hide-sub-results></pagefind-results>
+    </div>
+    <p class="generated" id="search-missing" hidden>
+      The search index isn't built yet. It's made by <code>npm run build</code>, so search works
+      with <code>npm run preview</code> but not with <code>npm run dev</code>.
+    </p>
+  </div>
+
+  <link rel="stylesheet" href="/pagefind/pagefind-component-ui.css" />
+  <script is:inline>
+    // Loaded at runtime (not bundled by Astro), because the file only exists after the pagefind step.
+    const script = document.createElement("script");
+    script.type = "module";
+    script.src = "/pagefind/pagefind-component-ui.js";
+    script.onload = async () => {
+      // Carry over a search typed in the header box (/search/?q=…).
+      const q = new URLSearchParams(location.search).get("q");
+      if (!q) return;
+      await customElements.whenDefined("pagefind-input");
+      window.PagefindComponents.getInstanceManager().getInstance("default").triggerSearch(q);
+    };
+    script.onerror = () => {
+      document.getElementById("search-missing").hidden = false;
+    };
+    document.head.append(script);
+  </script>
+</Base>
+
+<style is:global>
+  /*
+   * Pagefind's components reset inherited styles, but CSS variables still pass through, so
+   * pointing its --pf-* variables at the site's own makes search follow light and dark mode.
+   */
+  #search {
+    --pf-text: var(--text);
+    --pf-text-secondary: var(--muted);
+    --pf-text-muted: var(--muted);
+    --pf-background: var(--surface);
+    --pf-border: var(--border);
+    --pf-border-focus: var(--link);
+    --pf-outline-focus: var(--link);
+    --pf-hover: var(--row);
+    /* matched words in excerpts: medium weight in the normal text colour */
+    --pf-mark: var(--text);
+    /* the filter pane's background */
+    --pf-skeleton: var(--row);
+    --pf-font: var(--sans);
+    --pf-border-radius: 4px;
+    margin-top: 12px;
+  }
+  .search-layout {
+    display: grid;
+    grid-template-columns: 180px minmax(0, 1fr);
+    gap: 24px;
+    margin-top: 12px;
+  }
+  @media (max-width: 820px) {
+    .search-layout {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>
