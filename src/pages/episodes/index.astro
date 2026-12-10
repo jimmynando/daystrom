@@ -1,41 +1,111 @@
 ---
 import EntityLink from "../../components/EntityLink.astro";
-import EpisodeTable from "../../components/EpisodeTable.astro";
+import TableFilters from "../../components/TableFilters.astro";
 import Base from "../../layouts/Base.astro";
-import { loadDb, num, refOf, sortEpisodes } from "../../lib/data";
-import type { Rec } from "../../lib/data";
-import { count, slug } from "../../lib/format";
+import { loadDb, recsOf, seriesInOrder, str } from "../../lib/data";
+import { centuryOf, count, formatDate, nullsLast, ordinal, range, ranks } from "../../lib/format";
 
 const db = await loadDb();
-// Grouped by series (broadcast order), then season. Filters and sorting come in step 6.
-const groups = new Map<string, Map<number | null, Rec[]>>();
-for (const ep of sortEpisodes(db, db.records.episode.keys())) {
-  const series = refOf(ep.series)?.uid ?? "";
-  if (!groups.has(series)) groups.set(series, new Map());
-  const seasons = groups.get(series)!;
-  const n = num(ep.seasonNumber);
-  if (!seasons.has(n)) seasons.set(n, []);
-  seasons.get(n)!.push(ep);
-}
-const total = db.records.episode.size;
+// Already in air-date order (see scripts/lib/derive.ts).
+const episodes = db.episodes;
+const airRank = new Map(episodes.map((e, i) => [e.uid, i]));
+const universeRank = ranks(
+  episodes,
+  (a, b) =>
+    nullsLast(a.yearFrom, b.yearFrom) ||
+    nullsLast(a.stardateFrom, b.stardateFrom) ||
+    nullsLast(a.airDate, b.airDate),
+);
+
+const seriesOptions = seriesInOrder(db)
+  .map((s) => [str(s.abbreviation) ?? s.uid, str(s.title) ?? s.uid] as [string, string])
+  .filter(([abbr]) => episodes.some((e) => e.series?.abbreviation === abbr));
+const seasons = [...new Set(episodes.map((e) => e.season).filter((s) => s != null))].sort(
+  (a, b) => a - b,
+);
+const centuries = [
+  ...new Set(episodes.map((e) => centuryOf(e.yearFrom)).filter((c) => c != null)),
+].sort((a, b) => a - b);
+const directors = (uid: string) => recsOf(db.records.episode.get(uid)?.directors);
 ---
 
 <Base title="Episode guide">
   <h1>Episode guide</h1>
   <div class="tagline">
-    {count(total, "episode")} in {count(groups.size, "series", "series")}, in broadcast order
+    {count(episodes.length, "episode")} in {count(seriesOptions.length, "series", "series")}
   </div>
-  {[...groups].map(([series, seasons]) => (
-    <>
-      <h2 id={slug(series || "other")}>
-        {series ? <EntityLink uid={series} /> : "Other episodes"}
-      </h2>
-      {[...seasons].map(([n, episodes]) => (
-        <>
-          {n != null && <h3>Season {n}</h3>}
-          <EpisodeTable episodes={episodes} showDirector />
-        </>
+
+  <TableFilters
+    table="episode-guide"
+    noun="episodes"
+    search="Title contains…"
+    filters={[
+      { key: "series", label: "Series", options: seriesOptions },
+      { key: "season", label: "Season", options: seasons.map((s) => [String(s), String(s)]) },
+      {
+        key: "century",
+        label: "Set in",
+        options: centuries.map((c) => [String(c), `${ordinal(c)} century`]),
+      },
+    ]}
+    sorts={[
+      ["air", "Air date"],
+      ["universe", "In-universe date"],
+    ]}
+  />
+
+  <table class="wiki" id="episode-guide">
+    <thead>
+      <tr>
+        <th>Series</th>
+        <th>No.</th>
+        <th>Title</th>
+        <th>Aired</th>
+        <th>Year</th>
+        <th>Stardate</th>
+        <th>Director</th>
+      </tr>
+    </thead>
+    <tbody>
+      {episodes.map((e) => (
+        <tr
+          data-f-series={e.series?.abbreviation ?? ""}
+          data-f-season={e.season ?? ""}
+          data-f-century={centuryOf(e.yearFrom) ?? ""}
+          data-text={e.title.toLowerCase()}
+          data-s-air={airRank.get(e.uid)}
+          data-s-universe={universeRank.get(e.uid)}
+        >
+          <td>
+            {e.series && (
+              <EntityLink
+                uid={e.series.uid}
+                name={e.series.abbreviation ?? e.series.name}
+                preview={false}
+              />
+            )}
+          </td>
+          <td class="num nowrap">
+            {e.season != null && e.episode != null
+              ? `${e.season}×${String(e.episode).padStart(2, "0")}`
+              : (e.episode ?? "")}
+          </td>
+          <td>
+            <EntityLink uid={e.uid} name={e.title} preview={false} />
+          </td>
+          <td class="nowrap">{formatDate(e.airDate) ?? ""}</td>
+          <td class="num">{range(e.yearFrom, e.yearTo) ?? ""}</td>
+          <td class="num">{range(e.stardateFrom, e.stardateTo) ?? ""}</td>
+          <td>
+            {directors(e.uid).map((d, i) => (
+              <>
+                {i > 0 && ", "}
+                <EntityLink uid={d.uid} preview={false} />
+              </>
+            ))}
+          </td>
+        </tr>
       ))}
-    </>
-  ))}
+    </tbody>
+  </table>
 </Base>

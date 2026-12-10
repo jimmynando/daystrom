@@ -1,6 +1,6 @@
 # Plan: Daystrom, a faster, more connected Star Trek encyclopedia (portfolio project)
 
-**Status (2026-12-10):** steps 1–5 are done: the scaffold, the STAPI client, the snapshot script, derive, and the pages and layout. Only a small `--limit 20` snapshot has been downloaded; the full one is still to run. The layout is still a first draft (see "Layout" below).
+**Status (2026-12-10):** steps 1–6 are done: the scaffold, the STAPI client, the snapshot script, derive, the pages and layout, and the explore features. Only a small `--limit 20` snapshot has been downloaded; the full one is still to run. The layout is still a first draft (see "Layout" below).
 
 ## Context
 Memory Alpha is the main Star Trek fan wiki. It's thorough, but it runs on Fandom, which means it is cluttered with ads, slow, and built around long articles. Its data is hard to browse by *connection*: who appeared with whom, which ships belong to which class, and what happened when.
@@ -65,11 +65,13 @@ daystrom/
    - timeline entries (in-universe year and air date for episodes and movies)
    - Files use one JSON entry per line, which keeps them compact and their git diffs readable.
 5. **Pages and layout.** Follow the "Layout" section below: a classic wiki look with the Daystrom style (original colors, not copied from the shows). Each entity page has an infobox, linked related entities, and "appears in" lists. Missing data is hidden rather than shown as "null".
-   Done for every type: series, episodes, films, characters, species, organizations, ships, ship classes and people (performers and crew), plus the home page, a plain episode guide and the registry table. These are left for later: type icons in the infobox band (Lucide), which is just text for now; hover previews and filters (step 6); the header search box (step 7); and the attribution page (step 8).
+   Done for every type: series, episodes, films, characters, species, organizations, ships, ship classes and people (performers and crew), plus the home page, a plain episode guide and the registry table. These are left for later: type icons in the infobox band (Lucide), which is just text for now; the header search box (step 7); and the attribution page (step 8).
 6. **Explore features:**
    - **Episode guide:** filter by series, season and year, and sort by air date or in-universe date.
    - **Starship registry:** filter by class, owner and status, and click through to each class.
    - **Timeline:** a single page you can switch between in-universe order and broadcast order.
+   - Done. All three list pages share one `TableFilters` component: plain TypeScript in an Astro `<script>` tag, with no UI framework. Options that would show nothing are greyed out, filters are saved in the URL so links can be shared, and without JavaScript the full table still shows. The episode guide also filters by in-universe century. Time-travel stories show their year range and are placed by their earliest year (decided on 2026-12-10).
+   - Hover previews are done too. Each link carries a one-line `data-preview` built at build time, and one page-wide script shows it as a card on hover or keyboard focus. Links inside tables have no preview.
 7. **Search.** Run Pagefind after `astro build`, and add a search box in the header with a keyboard shortcut (`/`).
 8. **Attribution page.** STAPI's data is derived from Memory Alpha, which is licensed CC BY-NC. The page credits both, links to them, and states that this is a non-commercial fan project with no affiliation to Paramount.
 
@@ -96,7 +98,6 @@ Draft 1 mockup: `mockups/layout-draft-1.html` (open it in a browser and use the 
 **Open questions**
 1. Should we compare two or three style directions (denser, more spacious, more sci-fi) before deciding?
 2. Pages not designed yet: timeline, search results and attribution (species, series and people pages now exist in the build).
-3. Timeline placement of time-travel stories: STAPI gives a year range, so *The Voyage Home* is 1986–2286 and *Star Trek* (2009) is 2233–2387. For now we sort by the first year. Should we show the range, or pick a main year? This is for step 6.
 
 ## Images and assets
 **The rule:** no copyrighted Star Trek images. STAPI has no images. Screenshots, promo photos, logos and ship renders belong to Paramount. Memory Alpha's images are used there under "fair use" and aren't covered by its CC BY-NC license, so we don't reuse them.

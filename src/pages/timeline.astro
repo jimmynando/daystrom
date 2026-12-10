@@ -1,0 +1,102 @@
+---
+import EntityLink from "../components/EntityLink.astro";
+import TableFilters from "../components/TableFilters.astro";
+import Base from "../layouts/Base.astro";
+import { loadDb, seriesInOrder, str } from "../lib/data";
+import { centuryOf, count, formatDate, nullsLast, ordinal, range, ranks } from "../lib/format";
+
+const db = await loadDb();
+// Already in in-universe order (see scripts/lib/derive.ts): earliest year first, then air date.
+const entries = db.timeline;
+const universeRank = new Map(entries.map((e, i) => [`${e.kind}:${e.uid}`, i]));
+const broadcastRank = ranks(
+  entries.map((e) => ({ ...e, uid: `${e.kind}:${e.uid}` })),
+  (a, b) => nullsLast(a.airDate, b.airDate) || a.title.localeCompare(b.title),
+);
+
+const seriesOptions = seriesInOrder(db)
+  .map((s) => [str(s.abbreviation) ?? s.uid, str(s.title) ?? s.uid] as [string, string])
+  .filter(([abbr]) => entries.some((e) => e.series === abbr));
+const centuries = [
+  ...new Set(entries.map((e) => centuryOf(e.yearFrom)).filter((c) => c != null)),
+].sort((a, b) => a - b);
+const placed = entries.filter((e) => e.yearFrom !== null).length;
+---
+
+<Base title="Timeline">
+  <h1>Timeline</h1>
+  <div class="tagline">
+    {count(entries.length, "episode and film", "episodes and films")}.{" "}
+    {placed.toLocaleString("en-US")}
+    have an in-universe year; the rest come last in in-universe order.
+  </div>
+  <p class="generated">
+    Time-travel stories span several eras (for example 1986–2286); they are placed by their earliest
+    year.
+  </p>
+
+  <TableFilters
+    table="timeline"
+    noun="entries"
+    search="Title contains…"
+    filters={[
+      {
+        key: "kind",
+        label: "Show",
+        options: [
+          ["episode", "Episodes"],
+          ["movie", "Films"],
+        ],
+      },
+      { key: "series", label: "Series", options: seriesOptions },
+      {
+        key: "century",
+        label: "Set in",
+        options: centuries.map((c) => [String(c), `${ordinal(c)} century`]),
+      },
+    ]}
+    sorts={[
+      ["universe", "In-universe order"],
+      ["broadcast", "Broadcast order"],
+    ]}
+  />
+
+  <table class="wiki" id="timeline">
+    <thead>
+      <tr>
+        <th>Year</th>
+        <th>Title</th>
+        <th>Series</th>
+        <th>Aired</th>
+      </tr>
+    </thead>
+    <tbody>
+      {entries.map((e) => {
+        const key = `${e.kind}:${e.uid}`;
+        return (
+          <tr
+            data-f-kind={e.kind}
+            data-f-series={e.series ?? ""}
+            data-f-century={centuryOf(e.yearFrom) ?? ""}
+            data-text={e.title.toLowerCase()}
+            data-s-universe={universeRank.get(key)}
+            data-s-broadcast={broadcastRank.get(key)}
+          >
+            <td class="num nowrap">{range(e.yearFrom, e.yearTo) ?? ""}</td>
+            <td>
+              {e.kind === "movie" ? (
+                <i>
+                  <EntityLink uid={e.uid} name={e.title} preview={false} />
+                </i>
+              ) : (
+                <EntityLink uid={e.uid} name={e.title} preview={false} />
+              )}
+            </td>
+            <td>{e.series ?? "Film"}</td>
+            <td class="nowrap">{formatDate(e.airDate) ?? ""}</td>
+          </tr>
+        );
+      })}
+    </tbody>
+  </table>
+</Base>

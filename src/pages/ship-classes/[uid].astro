@@ -88,10 +88,14 @@ const summary =
             return (
               <tr>
                 <td>
-                  <EntityLink uid={s.uid} />
+                  <EntityLink preview={false} uid={s.uid} />
                 </td>
                 <td>{str(s.registry) ?? ""}</td>
-                <td>{operator && <EntityLink uid={operator.uid} name={operator.name} />}</td>
+                <td>
+                  {operator && (
+                    <EntityLink preview={false} uid={operator.uid} name={operator.name} />
+                  )}
+                </td>
                 <td>{str(s.status) ?? ""}</td>
               </tr>
             );

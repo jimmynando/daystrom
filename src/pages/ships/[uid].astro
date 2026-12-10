@@ -87,7 +87,7 @@ const summary =
           {sisters.map((s) => (
             <tr>
               <td>
-                <EntityLink uid={s.uid} />
+                <EntityLink preview={false} uid={s.uid} />
               </td>
               <td>{str(s.registry) ?? ""}</td>
               <td>{str(s.status) ?? ""}</td>

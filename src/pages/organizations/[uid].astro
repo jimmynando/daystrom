@@ -76,11 +76,13 @@ const summary = kinds.length
           {ships.map((s) => (
             <tr>
               <td>
-                <EntityLink uid={s.uid} />
+                <EntityLink preview={false} uid={s.uid} />
               </td>
               <td>{str(s.registry) ?? ""}</td>
               <td>
-                {refOf(s.spacecraftClass) && <EntityLink uid={refOf(s.spacecraftClass)!.uid} />}
+                {refOf(s.spacecraftClass) && (
+                  <EntityLink preview={false} uid={refOf(s.spacecraftClass)!.uid} />
+                )}
               </td>
               <td>{str(s.status) ?? ""}</td>
             </tr>

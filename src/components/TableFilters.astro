@@ -1,0 +1,155 @@
+---
+/**
+ * Filter, search and sort controls for the table with id `table`. Rows describe themselves with
+ * attributes, which the build writes:
+ *   data-f-<key>="a|b"   values for filter <key> (several, separated by "|")
+ *   data-text="…"        lower-case text the name box searches
+ *   data-s-<sort>="12"   the row's position in each sort order
+ *
+ * Without JavaScript the controls stay hidden and the full table still works.
+ */
+interface Filter {
+  key: string;
+  label: string;
+  options: [value: string, label: string][];
+}
+
+interface Props {
+  table: string;
+  filters: Filter[];
+  /** Placeholder for the name box; leave out for no name box. */
+  search?: string;
+  /** Sort orders as [value, label]; the first is the default. */
+  sorts?: [value: string, label: string][];
+  /** What the count counts, e.g. "episodes". */
+  noun: string;
+}
+
+const { table, filters, search, sorts, noun } = Astro.props;
+---
+
+<form class="filters" data-filters-for={table} data-noun={noun} hidden>
+  {filters.map((f) => (
+    <label>
+      {f.label}{" "}
+      <select data-key={f.key}>
+        <option value="">All</option>
+        {f.options.map(([value, label]) => (
+          <option value={value}>{label}</option>
+        ))}
+      </select>
+    </label>
+  ))}
+  {search && (
+    <label>
+      Name <input type="search" data-text placeholder={search} />
+    </label>
+  )}
+  {sorts && sorts.length > 1 && (
+    <label>
+      Sort{" "}
+      <select data-sort>
+        {sorts.map(([value, label]) => (
+          <option value={value}>{label}</option>
+        ))}
+      </select>
+    </label>
+  )}
+  <button type="reset">Reset</button>
+  <span class="count" aria-live="polite"></span>
+</form>
+
+<script>
+  import { availableOptions, matches, queryFromState, stateFromQuery } from "../lib/filter";
+  import type { FilterRow, FilterState } from "../lib/filter";
+
+  for (const form of document.querySelectorAll<HTMLFormElement>("form[data-filters-for]")) {
+    const table = document.getElementById(form.dataset.filtersFor!) as HTMLTableElement | null;
+    const tbody = table?.tBodies[0];
+    if (!tbody) continue;
+
+    const selects = [...form.querySelectorAll<HTMLSelectElement>("select[data-key]")];
+    const keys = selects.map((s) => s.dataset.key!);
+    const text = form.querySelector<HTMLInputElement>("input[data-text]");
+    const sort = form.querySelector<HTMLSelectElement>("select[data-sort]");
+    const count = form.querySelector<HTMLElement>(".count")!;
+    const noun = form.dataset.noun ?? "rows";
+
+    // Read each row's attributes once.
+    const rows = [...tbody.rows].map((el) => {
+      const row: FilterRow = {
+        values: Object.fromEntries(
+          keys.map((k) => [k, (el.getAttribute(`data-f-${k}`) ?? "").split("|").filter(Boolean)]),
+        ),
+        text: el.dataset.text ?? "",
+      };
+      return { el, row };
+    });
+
+    const read = (): FilterState => ({
+      filters: Object.fromEntries(selects.map((s) => [s.dataset.key!, s.value])),
+      query: text?.value ?? "",
+    });
+
+    const resort = () => {
+      if (!sort) return;
+      const attr = `data-s-${sort.value}`;
+      const rank = (el: HTMLElement) => Number(el.getAttribute(attr) ?? Infinity);
+      tbody.append(...rows.map((r) => r.el).sort((a, b) => rank(a) - rank(b)));
+    };
+
+    const update = () => {
+      const state = read();
+      let shown = 0;
+      for (const { el, row } of rows) {
+        const show = matches(row, state);
+        el.hidden = !show;
+        if (show) shown++;
+      }
+      count.textContent =
+        shown === rows.length
+          ? `${rows.length.toLocaleString("en-US")} ${noun}`
+          : `Showing ${shown.toLocaleString("en-US")} of ${rows.length.toLocaleString("en-US")} ${noun}`;
+      const available = availableOptions(
+        rows.map((r) => r.row),
+        state,
+      );
+      for (const s of selects) {
+        for (const option of s.options) {
+          option.disabled = option.value !== "" && !available[s.dataset.key!].has(option.value);
+        }
+      }
+      const query = queryFromState(
+        state,
+        sort ? { value: sort.value, default: sort.options[0].value } : undefined,
+      );
+      history.replaceState(null, "", `${location.pathname}${query}${location.hash}`);
+    };
+
+    // Start from the URL, so filtered links can be shared.
+    const initial = stateFromQuery(location.search, keys);
+    for (const s of selects) s.value = initial.filters[s.dataset.key!] ?? "";
+    if (text) text.value = initial.query;
+    const wantedSort = new URLSearchParams(location.search).get("sort");
+    if (sort && wantedSort && [...sort.options].some((o) => o.value === wantedSort)) {
+      sort.value = wantedSort;
+    }
+
+    form.addEventListener("submit", (e) => e.preventDefault());
+    form.addEventListener("input", (e) => {
+      if (e.target === sort) resort();
+      update();
+    });
+    // "Reset" clears the controls first, then fires; wait a tick to read the cleared values.
+    form.addEventListener("reset", () =>
+      setTimeout(() => {
+        resort();
+        update();
+      }),
+    );
+
+    form.hidden = false;
+    resort();
+    update();
+  }
+</script>

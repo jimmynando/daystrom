@@ -32,6 +32,10 @@
 * {
   box-sizing: border-box;
 }
+/* `hidden` must win over any display rule below (e.g. .filters is display: flex). */
+[hidden] {
+  display: none !important;
+}
 body {
   margin: 0;
   background: var(--bg);
@@ -364,4 +368,51 @@ footer {
   .portals {
     grid-template-columns: 1fr;
   }
+}
+
+/* filters above list tables (shown by script; hidden without JavaScript) */
+.filters {
+  display: flex;
+  gap: 10px 14px;
+  flex-wrap: wrap;
+  align-items: center;
+  margin: 10px 0 4px;
+  font-size: 14px;
+}
+.filters select,
+.filters input,
+.filters button {
+  font: inherit;
+  padding: 4px 8px;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}
+.filters select {
+  max-width: 220px;
+}
+.filters .count {
+  margin-left: auto;
+  color: var(--muted);
+}
+
+/* hover preview card */
+.preview {
+  position: absolute;
+  z-index: 10;
+  max-width: 320px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.18);
+  padding: 8px 12px;
+  font-size: 13px;
+  pointer-events: none;
+}
+.preview b {
+  display: block;
+  font: 600 15px var(--serif);
+}
+.preview .k {
+  color: var(--muted);
 }

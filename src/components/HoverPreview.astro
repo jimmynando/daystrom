@@ -1,0 +1,53 @@
+---
+/**
+ * A small card when the pointer rests on (or keyboard focus reaches) a link with data-preview.
+ * The card shows the link's text in bold and the preview line under it. One card per page.
+ */
+---
+
+<div class="preview" id="hover-preview" role="tooltip" hidden>
+  <b></b>
+  <span class="k"></span>
+</div>
+
+<script>
+  const card = document.getElementById("hover-preview")!;
+  const title = card.querySelector("b")!;
+  const line = card.querySelector<HTMLElement>(".k")!;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+
+  const show = (link: HTMLAnchorElement) => {
+    title.textContent = link.textContent;
+    line.textContent = link.dataset.preview ?? "";
+    card.hidden = false;
+    const r = link.getBoundingClientRect();
+    const width = card.offsetWidth;
+    card.style.left = `${Math.max(8, Math.min(r.left + scrollX, scrollX + innerWidth - width - 8))}px`;
+    card.style.top = `${r.bottom + scrollY + 6}px`;
+  };
+  const hide = () => {
+    clearTimeout(timer);
+    card.hidden = true;
+  };
+
+  // One listener for the whole page instead of one per link (pages can have thousands).
+  const linkFrom = (e: Event) =>
+    (e.target as Element | null)?.closest?.<HTMLAnchorElement>("a[data-preview]") ?? null;
+  document.addEventListener("pointerover", (e) => {
+    const link = linkFrom(e);
+    if (!link || (e as PointerEvent).pointerType === "touch") return;
+    clearTimeout(timer);
+    timer = setTimeout(() => show(link), 250);
+  });
+  document.addEventListener("pointerout", (e) => {
+    if (linkFrom(e)) hide();
+  });
+  document.addEventListener("focusin", (e) => {
+    const link = linkFrom(e);
+    if (link) show(link);
+  });
+  document.addEventListener("focusout", hide);
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") hide();
+  });
+</script>
