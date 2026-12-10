@@ -1,0 +1,86 @@
+---
+import EntityLink from "../../components/EntityLink.astro";
+import EpisodeTable from "../../components/EpisodeTable.astro";
+import InfoRow from "../../components/InfoRow.astro";
+import InfoSection from "../../components/InfoSection.astro";
+import Infobox from "../../components/Infobox.astro";
+import Section from "../../components/Section.astro";
+import Toc from "../../components/Toc.astro";
+import EntityPage from "../../layouts/EntityPage.astro";
+import { loadDb, num, recsOf, refOf, sortEpisodes, str } from "../../lib/data";
+import type { Rec } from "../../lib/data";
+import { count, formatDate, range, seriesColor } from "../../lib/format";
+
+export async function getStaticPaths() {
+  const db = await loadDb();
+  return [...db.records.series.keys()].map((uid) => ({ params: { uid } }));
+}
+
+const db = await loadDb();
+const series = db.records.series.get(Astro.params.uid!)!;
+const title = str(series.title) ?? series.uid;
+const abbr = str(series.abbreviation);
+const started = formatDate(str(series.originalRunStartDate));
+const ended = formatDate(str(series.originalRunEndDate));
+const company = refOf(series.productionCompany);
+const broadcaster = refOf(series.originalBroadcaster);
+
+// The series record lists every episode, even ones not in the snapshot.
+const seasons = new Map<number | null, Rec[]>();
+for (const ep of sortEpisodes(
+  db,
+  recsOf(series.episodes).map((e) => e.uid),
+)) {
+  const n = num(ep.seasonNumber);
+  if (!seasons.has(n)) seasons.set(n, []);
+  seasons.get(n)!.push(ep);
+}
+const seasonTitle = (n: number | null) => (n == null ? "Other episodes" : `Season ${n}`);
+
+const episodesCount = num(series.episodesCount) ?? recsOf(series.episodes).length;
+const seasonsCount = num(series.seasonsCount) ?? seasons.size;
+const summary =
+  `${title}${abbr ? ` (${abbr})` : ""} is a Star Trek series that ` +
+  (started && ended
+    ? `originally ran from ${started} to ${ended}`
+    : started
+      ? `premiered on ${started}`
+      : "is part of the franchise") +
+  (episodesCount ? `, with ${count(episodesCount, "episode")}` : "") +
+  (seasonsCount ? ` in ${count(seasonsCount, "season")}` : "") +
+  ".";
+---
+
+<EntityPage title={title} kind="Series" summary={summary}>
+  <Infobox slot="infobox" title={title} kind="Series" color={seriesColor(abbr)}>
+    <InfoRow label="Abbreviation" value={abbr} />
+    <InfoRow label="First aired" value={started} />
+    <InfoRow label="Last aired" value={ended} />
+    <InfoRow label="Seasons" value={seasonsCount} />
+    <InfoRow label="Episodes" value={episodesCount} />
+    <InfoRow label="Feature-length" value={num(series.featureLengthEpisodesCount) || null} />
+    <InfoSection title="Production" />
+    <InfoRow
+      label="Produced"
+      value={range(num(series.productionStartYear), num(series.productionEndYear) ?? "present")}
+    />
+    {company && (
+      <InfoRow label="Company">
+        <EntityLink uid={company.uid} name={company.name} />
+      </InfoRow>
+    )}
+    {broadcaster && (
+      <InfoRow label="Broadcaster">
+        <EntityLink uid={broadcaster.uid} name={broadcaster.name} />
+      </InfoRow>
+    )}
+  </Infobox>
+
+  <Toc items={[...seasons.keys()].map(seasonTitle)} />
+
+  {[...seasons].map(([n, episodes]) => (
+    <Section title={seasonTitle(n)}>
+      <EpisodeTable episodes={episodes} showDirector />
+    </Section>
+  ))}
+</EntityPage>

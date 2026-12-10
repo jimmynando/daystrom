@@ -1,0 +1,103 @@
+---
+import EntityLink from "../../components/EntityLink.astro";
+import InfoRow from "../../components/InfoRow.astro";
+import Infobox from "../../components/Infobox.astro";
+import Section from "../../components/Section.astro";
+import EntityPage from "../../layouts/EntityPage.astro";
+import { loadDb, nameOf, num, recsOf, refOf, refsOf, str } from "../../lib/data";
+import { joinList, range } from "../../lib/format";
+
+export async function getStaticPaths() {
+  const db = await loadDb();
+  return [...db.records.spacecraftClass.keys()].map((uid) => ({ params: { uid } }));
+}
+
+const db = await loadDb();
+const cls = db.records.spacecraftClass.get(Astro.params.uid!)!;
+const name = str(cls.name) ?? cls.uid;
+const owners = refsOf(cls.owners);
+const operators = refsOf(cls.operators);
+const affiliations = refsOf(cls.affiliations);
+const species = refOf(cls.species);
+const active = range(str(cls.activeFrom), str(cls.activeTo));
+const armaments = refsOf(cls.armaments).map((a) => a.name);
+const types = refsOf(cls.spacecraftTypes).map((t) => t.name);
+const ships = recsOf(cls.spacecrafts).sort((a, b) =>
+  nameOf(db, a.uid).localeCompare(nameOf(db, b.uid)),
+);
+
+const users = operators.length ? operators : owners;
+const summary =
+  `The ${name} is a${cls.warpCapable === true ? " warp-capable" : ""} starship class` +
+  (users.length ? ` used by ${joinList(users.map((u) => u.name))}` : "") +
+  (active ? `, in service ${active}` : "") +
+  "." +
+  (ships.length
+    ? ` ${ships.length} named ${ships.length === 1 ? "ship is" : "ships are"} known.`
+    : "");
+---
+
+<EntityPage title={name} kind="Starship class" summary={summary}>
+  <Infobox slot="infobox" title={name} kind="Starship class">
+    {(
+      [
+        ["Owners", owners],
+        ["Operators", operators],
+        ["Affiliations", affiliations],
+      ] as const
+    ).map(
+      ([label, refs]) =>
+        refs.length > 0 && (
+          <InfoRow label={label}>
+            {refs.map((r, i) => (
+              <>
+                {i > 0 && ", "}
+                <EntityLink uid={r.uid} name={r.name} />
+              </>
+            ))}
+          </InfoRow>
+        ),
+    )}
+    {species && (
+      <InfoRow label="Species">
+        <EntityLink uid={species.uid} name={species.name} />
+      </InfoRow>
+    )}
+    <InfoRow label="In service" value={active} />
+    <InfoRow label="Decks" value={num(cls.numberOfDecks)} />
+    <InfoRow label="Crew" value={str(cls.crew) ?? num(cls.crew)} />
+    <InfoRow label="Warp" value={cls.warpCapable === true ? "Warp-capable" : null} />
+    <InfoRow label="Type" value={types.join(", ")} />
+    <InfoRow label="Armament" value={armaments.join(", ")} />
+  </Infobox>
+
+  {ships.length > 0 && (
+    <Section title="Starships">
+      <table class="wiki">
+        <thead>
+          <tr>
+            <th>Name</th>
+            <th>Registry</th>
+            <th>Operator</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          {ships.map((s) => {
+            const operator = refOf(s.operator) ?? refOf(s.owner);
+            return (
+              <tr>
+                <td>
+                  <EntityLink uid={s.uid} />
+                </td>
+                <td>{str(s.registry) ?? ""}</td>
+                <td>{operator && <EntityLink uid={operator.uid} name={operator.name} />}</td>
+                <td>{str(s.status) ?? ""}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </Section>
+  )}
+</EntityPage>

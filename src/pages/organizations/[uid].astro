@@ -1,0 +1,97 @@
+---
+import EntityLink from "../../components/EntityLink.astro";
+import InfoRow from "../../components/InfoRow.astro";
+import Infobox from "../../components/Infobox.astro";
+import LinkList from "../../components/LinkList.astro";
+import Section from "../../components/Section.astro";
+import Toc from "../../components/Toc.astro";
+import EntityPage from "../../layouts/EntityPage.astro";
+import { loadDb, nameOf, refOf, refsOf, str } from "../../lib/data";
+import { joinList } from "../../lib/format";
+
+export async function getStaticPaths() {
+  const db = await loadDb();
+  return [...db.records.organization.keys()].map((uid) => ({ params: { uid } }));
+}
+
+const db = await loadDb();
+const org = db.records.organization.get(Astro.params.uid!)!;
+const name = str(org.name) ?? org.uid;
+
+const KINDS: [field: string, label: string][] = [
+  ["government", "government"],
+  ["intergovernmentalOrganization", "intergovernmental organization"],
+  ["governmentAgency", "government agency"],
+  ["militaryOrganization", "military organization"],
+  ["militaryUnit", "military unit"],
+  ["lawEnforcementAgency", "law enforcement agency"],
+  ["researchOrganization", "research organization"],
+  ["medicalOrganization", "medical organization"],
+  ["sportOrganization", "sports organization"],
+  ["prisonOrPenalColony", "prison or penal colony"],
+  ["mirror", "mirror universe"],
+  ["alternateReality", "alternate reality"],
+];
+const kinds = KINDS.filter(([field]) => org[field] === true).map(([, label]) => label);
+const characters = refsOf(org.characters)
+  .map((c) => c.uid)
+  .sort((a, b) => nameOf(db, a).localeCompare(nameOf(db, b)));
+const ships = [...(db.ships.get(org.uid) ?? [])]
+  .map((uid) => db.known.get(uid)!)
+  .sort((a, b) => nameOf(db, a.uid).localeCompare(nameOf(db, b.uid)));
+
+const article = (word: string) => (/^[aeiou]/i.test(word) ? "an" : "a");
+const summary = kinds.length
+  ? `${name} is ${article(kinds[0])} ${joinList(kinds)}.`
+  : `${name} is an organization in Star Trek.`;
+---
+
+<EntityPage title={name} kind="Organization" summary={summary}>
+  <Infobox slot="infobox" title={name} kind="Organization">
+    {kinds.length > 0 && (
+      <InfoRow label="Type">
+        {kinds.map((k) => (
+          <span class="pill">{k}</span>
+        ))}
+      </InfoRow>
+    )}
+    <InfoRow label="Members" value={characters.length || null} />
+    <InfoRow label="Starships" value={ships.length || null} />
+  </Infobox>
+
+  <Toc items={[ships.length > 0 && "Starships", characters.length > 0 && "Members"]} />
+
+  {ships.length > 0 && (
+    <Section title="Starships">
+      <table class="wiki">
+        <thead>
+          <tr>
+            <th>Name</th>
+            <th>Registry</th>
+            <th>Class</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          {ships.map((s) => (
+            <tr>
+              <td>
+                <EntityLink uid={s.uid} />
+              </td>
+              <td>{str(s.registry) ?? ""}</td>
+              <td>
+                {refOf(s.spacecraftClass) && <EntityLink uid={refOf(s.spacecraftClass)!.uid} />}
+              </td>
+              <td>{str(s.status) ?? ""}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </Section>
+  )}
+  {characters.length > 0 && (
+    <Section title="Members">
+      <LinkList uids={characters} limit={60} />
+    </Section>
+  )}
+</EntityPage>

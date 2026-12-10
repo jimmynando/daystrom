@@ -1,0 +1,100 @@
+---
+import EntityLink from "../../components/EntityLink.astro";
+import InfoRow from "../../components/InfoRow.astro";
+import Infobox from "../../components/Infobox.astro";
+import Section from "../../components/Section.astro";
+import EntityPage from "../../layouts/EntityPage.astro";
+import { loadDb, nameOf, recsOf, refOf, refsOf, str } from "../../lib/data";
+
+export async function getStaticPaths() {
+  const db = await loadDb();
+  return [...db.records.spacecraft.keys()].map((uid) => ({ params: { uid } }));
+}
+
+const db = await loadDb();
+const ship = db.records.spacecraft.get(Astro.params.uid!)!;
+const name = str(ship.name) ?? ship.uid;
+const registry = str(ship.registry);
+const shipClass = refOf(ship.spacecraftClass);
+const owner = refOf(ship.owner);
+const operator = refOf(ship.operator);
+const affiliation = refOf(ship.affiliation);
+const status = str(ship.status);
+const dateStatus = str(ship.dateStatus);
+const types = refsOf(ship.spacecraftTypes).map((t) => t.name);
+
+// Sister ships: the class record's own list (v2), or else every ship summary we know of.
+const classRec = shipClass ? db.known.get(shipClass.uid) : undefined;
+const sisters = (
+  recsOf(classRec?.spacecrafts).length
+    ? recsOf(classRec?.spacecrafts)
+    : [...db.known.values()].filter(
+        (r) => r.uid.startsWith("SR") && refOf(r.spacecraftClass)?.uid === shipClass?.uid,
+      )
+)
+  .filter((s) => s.uid !== ship.uid)
+  .sort((a, b) => nameOf(db, a.uid).localeCompare(nameOf(db, b.uid)));
+
+const title = registry && !name.includes(registry) ? `${name} (${registry})` : name;
+const summary =
+  `The ${title} is ${shipClass ? `a ${shipClass.name} starship` : "a starship"}` +
+  (operator ? ` operated by ${operator.name}` : owner ? ` owned by ${owner.name}` : "") +
+  "." +
+  (status ? ` Status: ${status.toLowerCase()}${dateStatus ? ` (${dateStatus})` : ""}.` : "");
+---
+
+<EntityPage title={title} kind="Starship" summary={summary}>
+  <Infobox slot="infobox" title={name} kind="Starship">
+    <InfoRow label="Registry" value={registry} />
+    {shipClass && (
+      <InfoRow label="Class">
+        <EntityLink uid={shipClass.uid} name={shipClass.name} />
+      </InfoRow>
+    )}
+    {owner && (
+      <InfoRow label="Owner">
+        <EntityLink uid={owner.uid} name={owner.name} />
+      </InfoRow>
+    )}
+    {operator && (
+      <InfoRow label="Operator">
+        <EntityLink uid={operator.uid} name={operator.name} />
+      </InfoRow>
+    )}
+    {affiliation && (
+      <InfoRow label="Affiliation">
+        <EntityLink uid={affiliation.uid} name={affiliation.name} />
+      </InfoRow>
+    )}
+    <InfoRow
+      label="Status"
+      value={[status, dateStatus && `(${dateStatus})`].filter(Boolean).join(" ")}
+    />
+    <InfoRow label="Type" value={types.join(", ")} />
+  </Infobox>
+
+  {sisters.length > 0 && shipClass && (
+    <Section title={`Other ${shipClass.name} starships`}>
+      <table class="wiki">
+        <thead>
+          <tr>
+            <th>Name</th>
+            <th>Registry</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          {sisters.map((s) => (
+            <tr>
+              <td>
+                <EntityLink uid={s.uid} />
+              </td>
+              <td>{str(s.registry) ?? ""}</td>
+              <td>{str(s.status) ?? ""}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </Section>
+  )}
+</EntityPage>

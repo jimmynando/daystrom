@@ -1,0 +1,30 @@
+---
+/**
+ * Layout for one record's page: title, tagline, the infobox (slot "infobox") beside the
+ * article, and a generated one-line summary, labelled as generated because STAPI has no prose.
+ */
+import Base from "./Base.astro";
+
+interface Props {
+  title: string;
+  kind: string;
+  summary?: string | null;
+}
+
+const { title, kind, summary } = Astro.props;
+---
+
+<Base title={title} description={summary ?? undefined}>
+  <article class="entity">
+    <h1>{title}</h1>
+    <div class="tagline">{kind} · From Daystrom, the Star Trek database</div>
+    <slot name="infobox" />
+    {summary && (
+      <>
+        <p class="lead">{summary}</p>
+        <p class="generated">This summary is generated from structured data.</p>
+      </>
+    )}
+    <slot />
+  </article>
+</Base>

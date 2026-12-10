@@ -1,0 +1,137 @@
+---
+import EntityLink from "../../components/EntityLink.astro";
+import InfoRow from "../../components/InfoRow.astro";
+import InfoSection from "../../components/InfoSection.astro";
+import Infobox from "../../components/Infobox.astro";
+import LinkList from "../../components/LinkList.astro";
+import Section from "../../components/Section.astro";
+import Toc from "../../components/Toc.astro";
+import EntityPage from "../../layouts/EntityPage.astro";
+import { loadDb, nameOf, num, recsOf, refOf, refsOf, sortEpisodes, str } from "../../lib/data";
+import { formatDate, range, seriesColor } from "../../lib/format";
+
+export async function getStaticPaths() {
+  const db = await loadDb();
+  return [...db.records.episode.keys()].map((uid) => ({ params: { uid } }));
+}
+
+const db = await loadDb();
+const ep = db.records.episode.get(Astro.params.uid!)!;
+const title = str(ep.title) ?? ep.uid;
+const series = refOf(ep.series);
+const seriesRec = series ? db.known.get(series.uid) : undefined;
+const season = num(ep.seasonNumber);
+const number = num(ep.episodeNumber);
+const aired = formatDate(str(ep.usAirDate));
+const years = range(num(ep.yearFrom), num(ep.yearTo));
+
+const byName = (uids: string[]) =>
+  [...new Set(uids)].sort((a, b) => nameOf(db, a).localeCompare(nameOf(db, b)));
+const characters = byName(refsOf(ep.characters).map((c) => c.uid));
+const cast = byName(refsOf(ep.performers).map((p) => p.uid));
+const credits = (field: string) => recsOf(ep[field]).map((p) => p.uid);
+
+// Previous and next episode, from the series' own full episode list.
+const siblings = sortEpisodes(
+  db,
+  recsOf(seriesRec?.episodes).map((e) => e.uid),
+);
+const index = siblings.findIndex((e) => e.uid === ep.uid);
+const prev = index > 0 ? siblings[index - 1] : undefined;
+const next = index >= 0 ? siblings[index + 1] : undefined;
+const seasonHref =
+  series && season != null && db.hrefs.has(series.uid)
+    ? `${db.hrefs.get(series.uid)}#season-${season}`
+    : null;
+
+const where = [
+  number != null ? `episode ${number}` : "an episode",
+  season != null ? `of season ${season}` : null,
+  series ? `of ${series.name}` : null,
+]
+  .filter(Boolean)
+  .join(" ");
+const summary =
+  `"${title}" is ${where}` +
+  (aired ? `, first aired on ${aired}.` : ".") +
+  (years ? ` It is set in ${years}.` : "");
+---
+
+<EntityPage title={title} kind="Episode" summary={summary}>
+  <Infobox
+    slot="infobox"
+    title={title}
+    kind={`${str(seriesRec?.abbreviation) ?? "Star Trek"} episode`}
+    color={seriesColor(str(seriesRec?.abbreviation))}
+  >
+    {series && (
+      <InfoRow label="Series">
+        <EntityLink uid={series.uid} />
+      </InfoRow>
+    )}
+    {season != null && (
+      <InfoRow label="Season">{seasonHref ? <a href={seasonHref}>{season}</a> : season}</InfoRow>
+    )}
+    <InfoRow label="Episode" value={number} />
+    <InfoRow label="Production no." value={str(ep.productionSerialNumber)} />
+    <InfoRow label="First aired" value={aired} />
+    <InfoRow label="Stardate" value={range(num(ep.stardateFrom), num(ep.stardateTo))} />
+    <InfoRow label="Year" value={years} />
+    {ep.featureLength === true && <InfoRow label="Length" value="Feature-length" />}
+    {(["directors", "writers", "teleplayAuthors", "storyAuthors"] as const).some(
+      (f) => credits(f).length > 0,
+    ) && <InfoSection title="Production" />}
+    {(
+      [
+        ["Directed by", "directors"],
+        ["Written by", "writers"],
+        ["Teleplay by", "teleplayAuthors"],
+        ["Story by", "storyAuthors"],
+      ] as const
+    ).map(
+      ([label, field]) =>
+        credits(field).length > 0 && (
+          <InfoRow label={label}>
+            {credits(field).map((uid, i) => (
+              <>
+                {i > 0 && ", "}
+                <EntityLink uid={uid} />
+              </>
+            ))}
+          </InfoRow>
+        ),
+    )}
+  </Infobox>
+
+  <Toc items={[characters.length > 0 && "Characters", cast.length > 0 && "Cast"]} />
+
+  {characters.length > 0 && (
+    <Section title="Characters">
+      <LinkList uids={characters} />
+    </Section>
+  )}
+  {cast.length > 0 && (
+    <Section title="Cast">
+      <LinkList uids={cast} />
+    </Section>
+  )}
+
+  {(prev || next) && (
+    <nav class="pager" aria-label="Episodes">
+      <span>
+        {prev && (
+          <>
+            ← <EntityLink uid={prev.uid} />
+          </>
+        )}
+      </span>
+      <span>
+        {next && (
+          <>
+            <EntityLink uid={next.uid} /> →
+          </>
+        )}
+      </span>
+    </nav>
+  )}
+</EntityPage>

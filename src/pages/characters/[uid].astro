@@ -1,0 +1,186 @@
+---
+import Appearances from "../../components/Appearances.astro";
+import EntityLink from "../../components/EntityLink.astro";
+import InfoRow from "../../components/InfoRow.astro";
+import InfoSection from "../../components/InfoSection.astro";
+import Infobox from "../../components/Infobox.astro";
+import Section from "../../components/Section.astro";
+import Toc from "../../components/Toc.astro";
+import EntityPage from "../../layouts/EntityPage.astro";
+import { loadDb, nameOf, num, refOf, refsOf, sortEpisodes, sortMovies, str } from "../../lib/data";
+import { count, joinList, seriesColor } from "../../lib/format";
+
+export async function getStaticPaths() {
+  const db = await loadDb();
+  return [...db.records.character.keys()].map((uid) => ({ params: { uid } }));
+}
+
+const db = await loadDb();
+const ch = db.records.character.get(Astro.params.uid!)!;
+const name = str(ch.name) ?? ch.uid;
+const GENDERS: Record<string, string> = { M: "Male", F: "Female" };
+
+const species = refsOf(ch.characterSpecies);
+const performers = refsOf(ch.performers);
+const organizations = refsOf(ch.organizations);
+const titles = refsOf(ch.titles).map((t) => t.name);
+const occupations = refsOf(ch.occupations).map((o) => o.name);
+const born = [num(ch.yearOfBirth), str(ch.placeOfBirth)].filter((v) => v != null).join(", ");
+const died =
+  [num(ch.yearOfDeath), str(ch.placeOfDeath)].filter((v) => v != null).join(", ") ||
+  (ch.deceased === true ? "Deceased" : "");
+
+const seen = db.appearances.get(ch.uid);
+const episodes = sortEpisodes(db, seen?.episodes ?? []);
+const movies = sortMovies(db, seen?.movies ?? []);
+const seriesUids = [...new Set(episodes.map((e) => refOf(e.series)?.uid).filter((u) => u != null))];
+const mainSeries = seriesUids[0] ? db.known.get(seriesUids[0]) : undefined;
+
+const coStars = db.coAppearances[ch.uid] ?? [];
+// Relations come from this character's own infobox on Memory Alpha: "Father: <target>".
+const relations = (Array.isArray(ch.characterRelations) ? ch.characterRelations : [])
+  .map((r: { type?: unknown; source?: unknown; target?: unknown } | null) => ({
+    type: str(r?.type),
+    source: refOf(r?.source),
+    target: refOf(r?.target),
+  }))
+  .filter((r) => r.type && r.source?.uid === ch.uid && r.target);
+const flags = [
+  ch.hologram === true && "Hologram",
+  ch.mirror === true && "Mirror universe",
+  ch.alternateReality === true && "Alternate reality",
+  ch.fictionalCharacter === true && "Fictional (within Star Trek)",
+].filter((f): f is string => typeof f === "string");
+
+const parts: string[] = [];
+if (episodes.length) {
+  const shows = seriesUids.map((u) => nameOf(db, u));
+  parts.push(`${count(episodes.length, "episode")}${shows.length ? ` of ${joinList(shows)}` : ""}`);
+}
+if (movies.length) parts.push(count(movies.length, "film"));
+const speciesText = species.length ? `${joinList(species.map((s) => s.name))} ` : "";
+const summary =
+  `${name} is a ${speciesText}character` +
+  (parts.length ? ` who appears in ${joinList(parts)}` : "") +
+  "." +
+  (performers.length ? ` Played by ${joinList(performers.map((p) => p.name))}.` : "");
+---
+
+<EntityPage title={name} kind="Character" summary={summary}>
+  <Infobox
+    slot="infobox"
+    title={name}
+    kind="Character"
+    color={seriesColor(str(mainSeries?.abbreviation))}
+  >
+    {species.length > 0 && (
+      <InfoRow label="Species">
+        {species.map((s, i) => (
+          <>
+            {i > 0 && ", "}
+            <EntityLink uid={s.uid} />
+          </>
+        ))}
+      </InfoRow>
+    )}
+    <InfoRow label="Gender" value={GENDERS[str(ch.gender) ?? ""] ?? str(ch.gender)} />
+    <InfoRow label="Born" value={born} />
+    <InfoRow label="Died" value={died} />
+    <InfoRow label="Title" value={titles.join(", ")} />
+    <InfoRow label="Occupation" value={occupations.join(", ")} />
+    <InfoRow label="Status" value={str(ch.hologramStatus)} />
+    {flags.length > 0 && <InfoRow label="Notes" value={flags.join(", ")} />}
+    {organizations.length > 0 && (
+      <>
+        <InfoSection title="Affiliation" />
+        <InfoRow label="Organizations">
+          {organizations.map((o, i) => (
+            <>
+              {i > 0 && ", "}
+              <EntityLink uid={o.uid} />
+            </>
+          ))}
+        </InfoRow>
+      </>
+    )}
+    {(performers.length > 0 || episodes.length > 0 || movies.length > 0) && (
+      <InfoSection title="Production" />
+    )}
+    {performers.length > 0 && (
+      <InfoRow label="Played by">
+        {performers.map((p, i) => (
+          <>
+            {i > 0 && ", "}
+            <EntityLink uid={p.uid} />
+          </>
+        ))}
+      </InfoRow>
+    )}
+    {seriesUids.length > 0 && (
+      <InfoRow label="Series">
+        {seriesUids.map((u, i) => (
+          <>
+            {i > 0 && ", "}
+            <EntityLink uid={u} name={str(db.known.get(u)?.abbreviation) ?? undefined} />
+          </>
+        ))}
+      </InfoRow>
+    )}
+    <InfoRow label="Episodes" value={episodes.length || null} />
+    <InfoRow label="Films" value={movies.length || null} />
+  </Infobox>
+
+  <Toc
+    items={[
+      (episodes.length > 0 || movies.length > 0) && "Appearances",
+      coStars.length > 0 && "Often appears with",
+      relations.length > 0 && "Relations",
+    ]}
+  />
+
+  {(episodes.length > 0 || movies.length > 0) && (
+    <Section title="Appearances">
+      <Appearances episodes={episodes} movies={movies} />
+    </Section>
+  )}
+
+  {coStars.length > 0 && (
+    <Section title="Often appears with">
+      <table class="wiki narrow">
+        <thead>
+          <tr>
+            <th>Character</th>
+            <th>Shared episodes and films</th>
+          </tr>
+        </thead>
+        <tbody>
+          {coStars.map(([uid, n]) => (
+            <tr>
+              <td>
+                <EntityLink uid={uid} />
+              </td>
+              <td class="num">{n}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </Section>
+  )}
+
+  {relations.length > 0 && (
+    <Section title="Relations">
+      <table class="wiki narrow">
+        <tbody>
+          {relations.map((r) => (
+            <tr>
+              <td>{r.type}</td>
+              <td>
+                <EntityLink uid={r.target!.uid} name={r.target!.name} />
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </Section>
+  )}
+</EntityPage>

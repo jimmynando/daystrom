@@ -55,8 +55,8 @@ export interface TimelineEntry {
   airDate: string | null;
 }
 
-const str = (v: unknown): string | null => (typeof v === "string" && v !== "" ? v : null);
-const num = (v: unknown): number | null => (typeof v === "number" ? v : null);
+export const str = (v: unknown): string | null => (typeof v === "string" && v !== "" ? v : null);
+export const num = (v: unknown): number | null => (typeof v === "number" ? v : null);
 
 /** STAPI links carry a `name` (people, ships) or a `title` (episodes, series). */
 export function refOf(value: unknown): Ref | null {
@@ -66,7 +66,7 @@ export function refOf(value: unknown): Ref | null {
   return { uid: r.uid, name: str(r.name) ?? str(r.title) ?? r.uid };
 }
 
-const refsOf = (value: unknown): Ref[] =>
+export const refsOf = (value: unknown): Ref[] =>
   Array.isArray(value) ? value.map(refOf).filter((r): r is Ref => r !== null) : [];
 
 /** Sorts nulls after every real value, for any comparable type. */

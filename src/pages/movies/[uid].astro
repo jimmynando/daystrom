@@ -1,0 +1,108 @@
+---
+import EntityLink from "../../components/EntityLink.astro";
+import InfoRow from "../../components/InfoRow.astro";
+import InfoSection from "../../components/InfoSection.astro";
+import Infobox from "../../components/Infobox.astro";
+import LinkList from "../../components/LinkList.astro";
+import Section from "../../components/Section.astro";
+import Toc from "../../components/Toc.astro";
+import EntityPage from "../../layouts/EntityPage.astro";
+import { loadDb, nameOf, num, recsOf, refOf, refsOf, sortMovies, str } from "../../lib/data";
+import { formatDate, range } from "../../lib/format";
+
+export async function getStaticPaths() {
+  const db = await loadDb();
+  return [...db.records.movie.keys()].map((uid) => ({ params: { uid } }));
+}
+
+const db = await loadDb();
+const movie = db.records.movie.get(Astro.params.uid!)!;
+const title = str(movie.title) ?? movie.uid;
+const released = formatDate(str(movie.usReleaseDate));
+const years = range(num(movie.yearFrom), num(movie.yearTo));
+const director = refOf(movie.mainDirector);
+
+const byName = (uids: string[]) =>
+  [...new Set(uids)].sort((a, b) => nameOf(db, a).localeCompare(nameOf(db, b)));
+const characters = byName(refsOf(movie.characters).map((c) => c.uid));
+const cast = byName(refsOf(movie.performers).map((p) => p.uid));
+const credits = (field: string) => recsOf(movie[field]).map((p) => p.uid);
+
+const films = sortMovies(db, db.records.movie.keys());
+const index = films.findIndex((m) => m.uid === movie.uid);
+const prev = index > 0 ? films[index - 1] : undefined;
+const next = films[index + 1];
+
+const summary =
+  `${title} is a Star Trek film` +
+  (released ? ` released on ${released}` : "") +
+  (director ? `, directed by ${director.name}` : "") +
+  "." +
+  (years ? ` It is set in ${years}.` : "");
+---
+
+<EntityPage title={title} kind="Film" summary={summary}>
+  <Infobox slot="infobox" title={title} kind="Film">
+    <InfoRow label="Released" value={released} />
+    <InfoRow label="Stardate" value={range(num(movie.stardateFrom), num(movie.stardateTo))} />
+    <InfoRow label="Year" value={years} />
+    <InfoSection title="Production" />
+    {director && (
+      <InfoRow label="Directed by">
+        <EntityLink uid={director.uid} />
+      </InfoRow>
+    )}
+    {(
+      [
+        ["Written by", "writers"],
+        ["Screenplay by", "screenplayAuthors"],
+        ["Story by", "storyAuthors"],
+        ["Produced by", "producers"],
+      ] as const
+    ).map(
+      ([label, field]) =>
+        credits(field).length > 0 && (
+          <InfoRow label={label}>
+            {credits(field).map((uid, i) => (
+              <>
+                {i > 0 && ", "}
+                <EntityLink uid={uid} />
+              </>
+            ))}
+          </InfoRow>
+        ),
+    )}
+  </Infobox>
+
+  <Toc items={[characters.length > 0 && "Characters", cast.length > 0 && "Cast"]} />
+
+  {characters.length > 0 && (
+    <Section title="Characters">
+      <LinkList uids={characters} />
+    </Section>
+  )}
+  {cast.length > 0 && (
+    <Section title="Cast">
+      <LinkList uids={cast} />
+    </Section>
+  )}
+
+  {(prev || next) && (
+    <nav class="pager" aria-label="Films">
+      <span>
+        {prev && (
+          <>
+            ← <EntityLink uid={prev.uid} />
+          </>
+        )}
+      </span>
+      <span>
+        {next && (
+          <>
+            <EntityLink uid={next.uid} /> →
+          </>
+        )}
+      </span>
+    </nav>
+  )}
+</EntityPage>

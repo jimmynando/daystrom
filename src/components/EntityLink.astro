@@ -1,0 +1,17 @@
+---
+/** A link to a record's page, or plain text if the record has no page (not in the snapshot). */
+import { loadDb, nameOf } from "../lib/data";
+
+interface Props {
+  uid: string;
+  /** Defaults to the record's own name or title. */
+  name?: string;
+}
+
+const { uid, name } = Astro.props;
+const db = await loadDb();
+const href = db.hrefs.get(uid);
+const label = name ?? nameOf(db, uid);
+---
+
+{href ? <a href={href}>{label}</a> : <span>{label}</span>}

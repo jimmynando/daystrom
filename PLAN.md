@@ -1,6 +1,6 @@
 # Plan: Daystrom, a faster, more connected Star Trek encyclopedia (portfolio project)
 
-**Status (2026-12-10):** steps 1 (scaffold), 2 (STAPI client), 3 (snapshot script) and 4 (derive) are done. Only a small `--limit 20` snapshot has been downloaded; the full one is still to run. The layout is still a first draft (see "Layout" below).
+**Status (2026-12-10):** steps 1–5 are done: the scaffold, the STAPI client, the snapshot script, derive, and the pages and layout. Only a small `--limit 20` snapshot has been downloaded; the full one is still to run. The layout is still a first draft (see "Layout" below).
 
 ## Context
 Memory Alpha is the main Star Trek fan wiki. It's thorough, but it runs on Fandom, which means it is cluttered with ads, slow, and built around long articles. Its data is hard to browse by *connection*: who appeared with whom, which ships belong to which class, and what happened when.
@@ -65,6 +65,7 @@ daystrom/
    - timeline entries (in-universe year and air date for episodes and movies)
    - Files use one JSON entry per line, which keeps them compact and their git diffs readable.
 5. **Pages and layout.** Follow the "Layout" section below: a classic wiki look with the Daystrom style (original colors, not copied from the shows). Each entity page has an infobox, linked related entities, and "appears in" lists. Missing data is hidden rather than shown as "null".
+   Done for every type: series, episodes, films, characters, species, organizations, ships, ship classes and people (performers and crew), plus the home page, a plain episode guide and the registry table. These are left for later: type icons in the infobox band (Lucide), which is just text for now; hover previews and filters (step 6); the header search box (step 7); and the attribution page (step 8).
 6. **Explore features:**
    - **Episode guide:** filter by series, season and year, and sort by air date or in-universe date.
    - **Starship registry:** filter by class, owner and status, and click through to each class.
@@ -81,6 +82,9 @@ Draft 1 mockup: `mockups/layout-draft-1.html` (open it in a browser and use the 
 - Hover previews: resting the pointer on an entity link shows a small summary card.
 - A one-line summary at the top of each entity page, generated from the data (STAPI has no prose), and labelled as generated.
 
+- Decided on 2026-12-10, keeping the draft 1 choices: **light** is the default theme, with a dark toggle that's remembered; the **left sidebar** stays (it's hidden on mobile); the **infobox sits beside** the article (and goes on top on mobile); and **crew pages** (writers and directors) are built from the details embedded in episode and movie records, with no staff download.
+- Pages exist only for records in the snapshot. A link to anything else shows as plain text, so a partial (`--limit`) snapshot never produces broken links.
+
 **In draft 1 (still open for change)**
 - Header: the Daystrom name on the left and a search box (`/` shortcut) on the right.
 - A left sidebar for navigation (main sections and series), hidden on mobile.
@@ -90,13 +94,9 @@ Draft 1 mockup: `mockups/layout-draft-1.html` (open it in a browser and use the 
 - Colors: navy header with an amber accent line; light and dark themes.
 
 **Open questions**
-1. Light or dark as the default?
-2. Keep the left sidebar, or use a top bar only?
-3. Should the infobox sit beside the article, or come first?
-4. Should we compare two or three style directions (denser, more spacious, more sci-fi) before deciding?
-5. Pages not mocked yet: species, series, people, timeline, search results and attribution.
-6. Timeline placement of time-travel stories: STAPI gives a year range, so *The Voyage Home* is 1986–2286 and *Star Trek* (2009) is 2233–2387. For now we sort by the first year. Should we show the range, or pick a main year? This is for step 6.
-7. People pages: writers and directors are STAPI "staff" (`STMA…` uids), and staff isn't in the snapshot yet. Should step 5 add staff to the snapshot, or build crew pages from the details embedded in episode records?
+1. Should we compare two or three style directions (denser, more spacious, more sci-fi) before deciding?
+2. Pages not designed yet: timeline, search results and attribution (species, series and people pages now exist in the build).
+3. Timeline placement of time-travel stories: STAPI gives a year range, so *The Voyage Home* is 1986–2286 and *Star Trek* (2009) is 2233–2387. For now we sort by the first year. Should we show the range, or pick a main year? This is for step 6.
 
 ## Images and assets
 **The rule:** no copyrighted Star Trek images. STAPI has no images. Screenshots, promo photos, logos and ship renders belong to Paramount. Memory Alpha's images are used there under "fair use" and aren't covered by its CC BY-NC license, so we don't reuse them.

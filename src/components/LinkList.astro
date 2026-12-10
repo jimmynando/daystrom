@@ -1,0 +1,38 @@
+---
+/**
+ * Links separated by " · ". Long lists show the first `limit` and fold the rest into a
+ * "Show N more" toggle (plain HTML <details>, no JavaScript).
+ */
+import EntityLink from "./EntityLink.astro";
+
+interface Props {
+  uids: string[];
+  limit?: number;
+}
+
+const { uids, limit = 40 } = Astro.props;
+const shown = uids.slice(0, limit);
+const rest = uids.slice(limit);
+---
+
+<p class="links">
+  {shown.map((uid, i) => (
+    <>
+      {i > 0 && " · "}
+      <EntityLink uid={uid} />
+    </>
+  ))}
+</p>
+{rest.length > 0 && (
+  <details class="more-links">
+    <summary>Show {rest.length} more</summary>
+    <p class="links">
+      {rest.map((uid, i) => (
+        <>
+          {i > 0 && " · "}
+          <EntityLink uid={uid} />
+        </>
+      ))}
+    </p>
+  </details>
+)}
