@@ -1,0 +1,21 @@
+---
+import AzIndex from "../../components/AzIndex.astro";
+import { loadDb, seriesInOrder, str } from "../../lib/data";
+import { count, yearOf } from "../../lib/format";
+
+const db = await loadDb();
+const uids = seriesInOrder(db).map((s) => s.uid);
+const years = (uid: string) => {
+  const s = db.records.series.get(uid);
+  const from = yearOf(str(s?.originalRunStartDate));
+  return from ? `${from}–${yearOf(str(s?.originalRunEndDate)) ?? ""}` : null;
+};
+---
+
+<AzIndex
+  title="Series"
+  tagline={`${count(uids.length, "series", "series")}, in broadcast order`}
+  uids={uids}
+  letters={false}
+  note={(uid) => years(uid)}
+/>

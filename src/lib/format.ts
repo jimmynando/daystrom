@@ -60,7 +60,7 @@ const SERIES_COLORS: Record<string, string> = {
   SNW: "#3f6f8c",
 };
 export function seriesColor(abbreviation: string | null | undefined): string {
-  if (!abbreviation) return "var(--header)";
+  if (!abbreviation) return "var(--band-default)";
   if (SERIES_COLORS[abbreviation]) return SERIES_COLORS[abbreviation];
   const hue = [...abbreviation].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7);
   return `hsl(${hue} 35% 40%)`;

@@ -55,9 +55,16 @@ const summary =
   `"${title}" is ${where}` +
   (aired ? `, first aired on ${aired}.` : ".") +
   (years ? ` It is set in ${years}.` : "");
+// Under the title: "Star Trek: The Next Generation · Season 3, episode 26".
+const subtitle = [
+  series?.name,
+  season != null && number != null && `Season ${season}, episode ${number}`,
+]
+  .filter(Boolean)
+  .join(" · ");
 ---
 
-<EntityPage title={title} kind="Episode" summary={summary}>
+<EntityPage title={title} kind="Episode" subtitle={subtitle} summary={summary}>
   <Infobox
     slot="infobox"
     title={title}
@@ -103,7 +110,7 @@ const summary =
     )}
   </Infobox>
 
-  <Toc items={[characters.length > 0 && "Characters", cast.length > 0 && "Cast"]} />
+  <Toc slot="toc" items={[characters.length > 0 && "Characters", cast.length > 0 && "Cast"]} />
 
   {characters.length > 0 && (
     <Section title="Characters">

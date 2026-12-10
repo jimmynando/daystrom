@@ -76,7 +76,7 @@ const summary =
     )}
   </Infobox>
 
-  <Toc items={[...seasons.keys()].map(seasonTitle)} />
+  <Toc slot="toc" items={[...seasons.keys()].map(seasonTitle)} />
 
   {[...seasons].map(([n, episodes]) => (
     <Section title={seasonTitle(n)}>

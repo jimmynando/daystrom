@@ -101,6 +101,39 @@ Draft 1 mockup: `mockups/layout-draft-1.html` (open it in a browser and use the 
 1. Should we compare two or three style directions (denser, more spacious, more sci-fi) before deciding?
 2. Pages not designed yet: timeline, search results and attribution (species, series and people pages now exist in the build).
 
+## Layout v2 (planned 2026-12-10)
+A redesign. It takes its **structure** from [Tolkien Gateway](https://tolkiengateway.net/wiki/Main_Page) and its **typography** from [Quartz](https://quartz.jzhao.xyz/). It copies neither site's logo, artwork or content, and none of Tolkien Gateway's brand colours.
+
+**Decided**
+- **Process:** mockup first (`mockups/layout-draft-2.html`, home and article views), review it in the browser, then implement on `feat/layout-v2`.
+- **Colours:** Quartz-like neutrals, light and dark, measured from quartz.jzhao.xyz on 2026-12-10:
+
+  | Role | Light | Dark |
+  |---|---|---|
+  | Page background | `#faf8f8` | `#161618` |
+  | Lines and borders | `#e5e5e5` | `#393639` |
+  | Muted text | `#727272` | `#7f7f7f` |
+  | Body text | `#4e4e4e` | `#d4d4d4` |
+  | Headings | `#2b2b2b` | `#ebebec` |
+  | Links (blue-grey) | `#284b63` | `#7b97aa` |
+  | Secondary accent (sage) | `#587971` | `#84a59d` |
+
+  Series colours stay, but only in the infobox band and the featured cards.
+- **Fonts:** Schibsted Grotesk (headings), Source Sans 3 (body; Source Sans Pro's current name) and IBM Plex Mono (registry numbers, stardates and codes like `4×07`). All are OFL-licensed and self-hosted through `@fontsource` packages, with no Google Fonts requests.
+- **Background:** a faint starfield, generated as SVG with no image files. It's strongest behind the home page hero.
+- **Icons:** Lucide (ISC licence).
+
+**Structure (from Tolkien Gateway)**
+- **No header bar or text sidebar.** A narrow left **icon rail** holds the logo, search and menu at the top and the theme toggle at the bottom. Menu opens a drawer with the full navigation. On mobile the rail becomes a top bar.
+- **Home:** a centred wordmark with a tagline and a rounded search button (with the `/` hint). Then a grid of **category tiles** (icon, label and count), a **Featured** row (an episode, a character and a ship, as tagged cards), **"Aired on this day"** (episodes and films first aired on today's date, with date tabs; a small script picks today in the browser), an **About** box (counts, snapshot date and attribution), and a **Discover** box of grouped "·" link lists.
+- **Article pages:** a large title with a subtitle, and the article with the infobox on its right. A **right column** holds a sticky table of contents and the data details. Sections can collapse (`<details>`, no JavaScript). The infobox has a centred title and centred section dividers, with a generated band and icon instead of an image.
+
+**Built** on `feat/layout-v2`, with these changes from the plan:
+- **A–Z index pages** for characters, species, organizations, starship classes, people, films and series, so every home tile has somewhere to go. They aren't search-indexed, and their links skip hover previews to keep large lists small.
+- **No "Random page" button.** It would need a list of every page sent to the browser.
+- **Build date instead of snapshot date.** "Built <date>" is shown in place of a snapshot date, because the snapshot doesn't record when it was downloaded.
+- **Quick search.** The rail's search icon and `/` open a search dialog; without JavaScript the icon is a plain link to `/search/`.
+
 ## Images and assets
 **The rule:** no copyrighted Star Trek images. STAPI has no images. Screenshots, promo photos, logos and ship renders belong to Paramount. Memory Alpha's images are used there under "fair use" and aren't covered by its CC BY-NC license, so we don't reuse them.
 

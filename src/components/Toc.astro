@@ -1,7 +1,8 @@
 ---
 /**
- * Table of contents. Pass the section titles the page actually renders (falsy entries are skipped,
- * so a page can write `list.length > 0 && "Title"`). Short pages, under three sections, get none.
+ * Table of contents for the right-hand column (put it in EntityPage's "toc" slot). Pass the
+ * section titles the page actually renders (falsy entries are skipped, so a page can write
+ * `list.length > 0 && "Title"`). Pages with fewer than two sections get none.
  */
 import { slug } from "../lib/format";
 
@@ -12,9 +13,9 @@ interface Props {
 const items = Astro.props.items.filter((t): t is string => typeof t === "string" && t !== "");
 ---
 
-{items.length >= 3 && (
+{items.length >= 2 && (
   <nav class="toc" aria-label="Contents">
-    <b>Contents</b>
+    <h4>Contents</h4>
     <ol>
       {items.map((t) => (
         <li>

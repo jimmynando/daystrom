@@ -41,9 +41,11 @@ const summary =
   (operator ? ` operated by ${operator.name}` : owner ? ` owned by ${owner.name}` : "") +
   "." +
   (status ? ` Status: ${status.toLowerCase()}${dateStatus ? ` (${dateStatus})` : ""}.` : "");
+// Under the title: "Galor class · Cardassian Union".
+const subtitle = [shipClass?.name, (operator ?? owner)?.name].filter(Boolean).join(" · ");
 ---
 
-<EntityPage title={title} kind="Starship" summary={summary}>
+<EntityPage title={title} kind="Starship" subtitle={subtitle} summary={summary}>
   <Infobox slot="infobox" title={name} kind="Starship">
     <InfoRow label="Registry" value={registry} />
     {shipClass && (

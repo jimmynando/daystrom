@@ -64,9 +64,13 @@ const summary =
   (parts.length ? ` who appears in ${joinList(parts)}` : "") +
   "." +
   (performers.length ? ` Played by ${joinList(performers.map((p) => p.name))}.` : "");
+// Under the title: "Human · Starfleet".
+const subtitle = [joinList(species.map((s) => s.name)), organizations[0]?.name]
+  .filter(Boolean)
+  .join(" · ");
 ---
 
-<EntityPage title={name} kind="Character" summary={summary}>
+<EntityPage title={name} kind="Character" subtitle={subtitle} summary={summary}>
   <Infobox
     slot="infobox"
     title={name}
@@ -131,6 +135,7 @@ const summary =
   </Infobox>
 
   <Toc
+    slot="toc"
     items={[
       (episodes.length > 0 || movies.length > 0) && "Appearances",
       coStars.length > 0 && "Often appears with",

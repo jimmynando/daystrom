@@ -1,0 +1,69 @@
+---
+/**
+ * A list page for one record type: every name, grouped under A–Z with a letter bar to jump
+ * between groups. Short lists (series, films) pass `letters={false}` and keep their own order.
+ * Links skip the hover preview, which on thousands of links would double the page's size.
+ */
+import EntityLink from "./EntityLink.astro";
+import Base from "../layouts/Base.astro";
+import { loadDb, nameOf } from "../lib/data";
+
+interface Props {
+  title: string;
+  tagline: string;
+  uids: Iterable<string>;
+  letters?: boolean;
+  /** Extra text after a name, such as a year. */
+  note?: (uid: string) => string | null | undefined;
+}
+
+const { title, tagline, uids, letters = true, note } = Astro.props;
+const db = await loadDb();
+// Only records with a page; first one wins if a uid is listed twice.
+const items = [...new Set(uids)]
+  .filter((uid) => db.hrefs.has(uid))
+  .map((uid) => ({ uid, name: nameOf(db, uid) }));
+if (letters) items.sort((a, b) => a.name.localeCompare(b.name, "en", { sensitivity: "base" }));
+
+const groupOf = (name: string) => {
+  const first = name.normalize("NFD")[0]?.toUpperCase() ?? "";
+  return /[A-Z]/.test(first) ? first : "#";
+};
+const groups = new Map<string, typeof items>();
+for (const item of items) {
+  const key = letters ? groupOf(item.name) : "";
+  groups.set(key, [...(groups.get(key) ?? []), item]);
+}
+const keys = [...groups.keys()].sort((a, b) =>
+  a === "#" ? -1 : b === "#" ? 1 : a.localeCompare(b),
+);
+---
+
+<Base title={title}>
+  <h1>{title}</h1>
+  <div class="tagline">{tagline}</div>
+  {letters && keys.length > 1 && (
+    <nav class="letters" aria-label="Jump to letter">
+      {keys.map((k) => (
+        <a href={`#letter-${k === "#" ? "0" : k}`}>{k}</a>
+      ))}
+    </nav>
+  )}
+  <div class="az">
+    {keys.map((k) => (
+      <section>
+        {letters && <h2 id={`letter-${k === "#" ? "0" : k}`}>{k}</h2>}
+        <p class="links">
+          {groups.get(k)!.map((item, i) => (
+            <>
+              {i > 0 && " · "}
+              <EntityLink uid={item.uid} name={item.name} preview={false} />
+              {note?.(item.uid) && <span class="pill">{note(item.uid)}</span>}
+            </>
+          ))}
+        </p>
+      </section>
+    ))}
+  </div>
+  {items.length === 0 && <p class="generated">None in this snapshot.</p>}
+</Base>

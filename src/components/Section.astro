@@ -1,5 +1,9 @@
 ---
-/** An article section: an underlined heading with an anchor the table of contents links to. */
+/**
+ * An article section that can be folded away: a plain HTML <details>, open by default, so it
+ * works without JavaScript. Its id is the anchor the table of contents links to.
+ */
+import Icon from "./Icon.astro";
 import { slug } from "../lib/format";
 
 interface Props {
@@ -9,5 +13,10 @@ interface Props {
 const { title } = Astro.props;
 ---
 
-<h2 id={slug(title)}>{title}</h2>
-<slot />
+<details class="section" id={slug(title)} open>
+  <summary>
+    <Icon name="chevron-down" />
+    <h2>{title}</h2>
+  </summary>
+  <slot />
+</details>

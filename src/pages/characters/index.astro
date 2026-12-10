@@ -1,0 +1,10 @@
+---
+import AzIndex from "../../components/AzIndex.astro";
+import { loadDb } from "../../lib/data";
+import { count } from "../../lib/format";
+
+const db = await loadDb();
+const uids = [...db.records.character.keys()];
+---
+
+<AzIndex title="Characters" tagline={count(uids.length, "character")} uids={uids} />

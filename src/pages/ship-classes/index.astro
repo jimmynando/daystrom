@@ -1,0 +1,14 @@
+---
+import AzIndex from "../../components/AzIndex.astro";
+import { loadDb } from "../../lib/data";
+import { count } from "../../lib/format";
+
+const db = await loadDb();
+const uids = [...db.records.spacecraftClass.keys()];
+---
+
+<AzIndex
+  title="Starship classes"
+  tagline={count(uids.length, "starship class", "starship classes")}
+  uids={uids}
+/>

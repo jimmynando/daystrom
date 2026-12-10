@@ -1,25 +1,32 @@
 ---
 /**
  * The infobox beside an entity's article. STAPI has no images, so instead of a picture it shows a
- * band in the series colour with the page type. Put <InfoRow> and <InfoSection> inside.
+ * band in the series colour with a starfield and the page type's icon. Put <InfoRow> and
+ * <InfoSection> inside.
  */
+import Icon from "./Icon.astro";
+import { iconFor } from "../lib/icons";
+
 interface Props {
   title: string;
   kind: string;
-  /** Any CSS colour; defaults to the header navy. */
+  /** Any CSS colour; defaults to a neutral slate. */
   color?: string;
 }
 
-const { title, kind, color = "var(--header)" } = Astro.props;
+const { title, kind, color = "var(--band-default)" } = Astro.props;
 ---
 
 <aside class="infobox">
-  <!-- Title and band repeat the page heading: left out of search excerpts. -->
+  <!-- Band, type and title repeat the page heading: left out of search excerpts. -->
+  <div class="ib-band" style={`--band: ${color}`} data-pagefind-ignore>
+    <Icon name={iconFor(kind)} />
+  </div>
+  <div class="ib-kind" data-pagefind-ignore>
+    {kind}
+  </div>
   <div class="ib-title" data-pagefind-ignore>
     {title}
-  </div>
-  <div class="ib-band" style={`--band: ${color}`} data-pagefind-ignore>
-    {kind}
   </div>
   <table>
     <slot />
