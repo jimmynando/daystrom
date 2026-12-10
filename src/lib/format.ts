@@ -65,3 +65,30 @@ export function seriesColor(abbreviation: string | null | undefined): string {
   const hue = [...abbreviation].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7);
   return `hsl(${hue} 35% 40%)`;
 }
+
+/** 1 → "1st", 22 → "22nd", 13 → "13th". */
+export function ordinal(n: number): string {
+  const tens = n % 100;
+  const suffix = tens >= 11 && tens <= 13 ? "th" : (["th", "st", "nd", "rd"][n % 10] ?? "th");
+  return `${n}${suffix}`;
+}
+
+/** In-universe year → its century number: 2364 → 24. */
+export const centuryOf = (year: number | null | undefined): number | null =>
+  year == null ? null : Math.floor((year - 1) / 100) + 1;
+
+/** Ranks for a sort order: uid → position, for the data-s-* attributes. */
+export function ranks<T extends { uid: string }>(
+  items: readonly T[],
+  compare: (a: T, b: T) => number,
+): Map<string, number> {
+  return new Map([...items].sort(compare).map((item, i) => [item.uid, i]));
+}
+
+/** Compare two values with nulls last, for use inside sort comparators. */
+export function nullsLast<T extends string | number>(a: T | null, b: T | null): number {
+  if (a === b) return 0;
+  if (a === null) return 1;
+  if (b === null) return -1;
+  return a < b ? -1 : 1;
+}

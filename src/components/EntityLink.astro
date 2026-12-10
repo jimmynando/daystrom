@@ -1,17 +1,29 @@
 ---
-/** A link to a record's page, or plain text if the record has no page (not in the snapshot). */
+/**
+ * A link to a record's page, or plain text if the record has no page (not in the snapshot).
+ * Links get a hover preview unless `preview={false}` (tables, whose columns already say it all).
+ */
 import { loadDb, nameOf } from "../lib/data";
+import { previewOf } from "../lib/preview";
 
 interface Props {
   uid: string;
   /** Defaults to the record's own name or title. */
   name?: string;
+  preview?: boolean;
 }
 
-const { uid, name } = Astro.props;
+const { uid, name, preview = true } = Astro.props;
 const db = await loadDb();
 const href = db.hrefs.get(uid);
 const label = name ?? nameOf(db, uid);
+const line = href && preview ? previewOf(db, uid) : null;
 ---
 
-{href ? <a href={href}>{label}</a> : <span>{label}</span>}
+{href ? (
+  <a href={href} data-preview={line ?? undefined}>
+    {label}
+  </a>
+) : (
+  <span>{label}</span>
+)}

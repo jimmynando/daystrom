@@ -40,7 +40,7 @@ const directors = (uid: string) => recsOf(db.records.episode.get(uid)?.directors
             : (num(ep.episodeNumber) ?? "")}
         </td>
         <td>
-          <EntityLink uid={ep.uid} />
+          <EntityLink uid={ep.uid} preview={false} />
         </td>
         <td class="nowrap">{formatDate(str(ep.usAirDate)) ?? ""}</td>
         <td class="num">{range(num(ep.stardateFrom), num(ep.stardateTo)) ?? ""}</td>
@@ -49,7 +49,7 @@ const directors = (uid: string) => recsOf(db.records.episode.get(uid)?.directors
             {directors(ep.uid).map((d, i) => (
               <>
                 {i > 0 && ", "}
-                <EntityLink uid={d.uid} />
+                <EntityLink uid={d.uid} preview={false} />
               </>
             ))}
           </td>

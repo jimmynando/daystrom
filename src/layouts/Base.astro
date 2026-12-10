@@ -1,5 +1,6 @@
 ---
 import "../styles/global.css";
+import HoverPreview from "../components/HoverPreview.astro";
 import { loadDb, seriesInOrder, str } from "../lib/data";
 
 interface Props {
@@ -50,6 +51,7 @@ const series = seriesInOrder(db);
         <a href="/">Main page</a>
         <a href="/episodes/">Episode guide</a>
         <a href="/ships/">Starship registry</a>
+        <a href="/timeline/">Timeline</a>
         {series.length > 0 && (
           <>
             <h4>Series</h4>
@@ -70,6 +72,8 @@ const series = seriesInOrder(db);
         </footer>
       </main>
     </div>
+
+    <HoverPreview />
 
     <script is:inline>
       const button = document.getElementById("theme-toggle");

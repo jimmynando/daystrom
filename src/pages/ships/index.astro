@@ -1,17 +1,55 @@
 ---
 import EntityLink from "../../components/EntityLink.astro";
+import TableFilters from "../../components/TableFilters.astro";
 import Base from "../../layouts/Base.astro";
 import { loadDb } from "../../lib/data";
+import type { Ref } from "../../lib/data";
 import { count } from "../../lib/format";
 
 const db = await loadDb();
 const ships = db.registry;
+
+/** Distinct options from refs, by name, with how many ships each has. */
+function options(refs: (Ref | null)[]): [string, string][] {
+  const counts = new Map<string, { name: string; n: number }>();
+  for (const r of refs) {
+    if (!r) continue;
+    const entry = counts.get(r.uid) ?? { name: r.name, n: 0 };
+    entry.n++;
+    counts.set(r.uid, entry);
+  }
+  return [...counts]
+    .sort(([, a], [, b]) => a.name.localeCompare(b.name))
+    .map(([uid, { name, n }]) => [uid, `${name} (${n})`]);
+}
+const orgsOf = (s: (typeof ships)[number]) => [
+  ...new Set([s.owner?.uid, s.operator?.uid].filter((u) => u != null)),
+];
+const statuses = [...new Set(ships.map((s) => s.status).filter((s) => s != null))].sort();
 ---
 
 <Base title="Starship registry">
   <h1>Starship registry</h1>
   <div class="tagline">{count(ships.length, "starship")}, sorted by name</div>
-  <table class="wiki">
+
+  <TableFilters
+    table="registry"
+    noun="starships"
+    search="Name or registry…"
+    filters={[
+      { key: "class", label: "Class", options: options(ships.map((s) => s.class)) },
+      {
+        key: "org",
+        label: "Owner or operator",
+        options: options(
+          ships.flatMap((s) => [s.owner, s.operator === s.owner ? null : s.operator]),
+        ),
+      },
+      { key: "status", label: "Status", options: statuses.map((s) => [s, s]) },
+    ]}
+  />
+
+  <table class="wiki" id="registry">
     <thead>
       <tr>
         <th>Name</th>
@@ -25,13 +63,22 @@ const ships = db.registry;
       {ships.map((s) => {
         const operator = s.operator ?? s.owner;
         return (
-          <tr>
+          <tr
+            data-f-class={s.class?.uid ?? ""}
+            data-f-org={orgsOf(s).join("|")}
+            data-f-status={s.status ?? ""}
+            data-text={`${s.name} ${s.registry ?? ""}`.toLowerCase()}
+          >
             <td>
-              <EntityLink uid={s.uid} name={s.name} />
+              <EntityLink uid={s.uid} name={s.name} preview={false} />
             </td>
-            <td>{s.registry ?? ""}</td>
-            <td>{s.class && <EntityLink uid={s.class.uid} name={s.class.name} />}</td>
-            <td>{operator && <EntityLink uid={operator.uid} name={operator.name} />}</td>
+            <td class="nowrap">{s.registry ?? ""}</td>
+            <td>
+              {s.class && <EntityLink uid={s.class.uid} name={s.class.name} preview={false} />}
+            </td>
+            <td>
+              {operator && <EntityLink uid={operator.uid} name={operator.name} preview={false} />}
+            </td>
             <td>{[s.status, s.dateStatus && `(${s.dateStatus})`].filter(Boolean).join(" ")}</td>
           </tr>
         );
