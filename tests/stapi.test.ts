@@ -20,7 +20,7 @@ function setup(replies: Reply[], options: StapiClientOptions = {}) {
     return reply;
   }) as typeof fetch;
   const client = createStapiClient({
-    baseUrl: "https://stapi.test/rest",
+    baseUrl: "https://stapi.test/api",
     fetch: fakeFetch,
     sleep: async (ms) => {
       sleeps.push(ms);
@@ -55,12 +55,12 @@ const searchReply = (key: string, uids: string[], pageNumber: number, totalPages
   });
 
 describe("searchPage", () => {
-  it("builds the URL, sends a generic User-Agent and unwraps the irregular list key", async () => {
+  it("uses the v2 endpoint where one exists, a generic User-Agent, and the irregular list key", async () => {
     const { client, calls } = setup([searchReply("spacecrafts", ["SC1", "SC2"], 0, 3)]);
     const { page, records } = await client.searchPage("spacecraft", 0);
 
     expect(calls[0].url).toBe(
-      "https://stapi.test/rest/spacecraft/search?pageNumber=0&pageSize=100",
+      "https://stapi.test/api/v2/rest/spacecraft/search?pageNumber=0&pageSize=100",
     );
     expect(calls[0].headers["User-Agent"]).toBe("stapi-snapshot-script/0.1");
     expect(records.map((r) => r.uid)).toEqual(["SC1", "SC2"]);
@@ -119,7 +119,7 @@ describe("getRecord", () => {
     ]);
     const record = await client.getRecord("episode", "EP1");
 
-    expect(calls[0].url).toBe("https://stapi.test/rest/episode?uid=EP1");
+    expect(calls[0].url).toBe("https://stapi.test/api/v1/rest/episode?uid=EP1");
     expect(record).toMatchObject({ uid: "EP1", characters: [{ uid: "CH1" }] });
   });
 
@@ -161,7 +161,7 @@ describe("retries", () => {
     const err = await client.getRecord("series", "S1").catch((e: unknown) => e);
 
     expect(err).toBeInstanceOf(StapiError);
-    expect(err).toMatchObject({ status: 502, url: "https://stapi.test/rest/series?uid=S1" });
+    expect(err).toMatchObject({ status: 502, url: "https://stapi.test/api/v1/rest/series?uid=S1" });
     expect((err as Error).message).toMatch(/gave up after 3 attempts/);
     expect(calls).toHaveLength(3);
   });
