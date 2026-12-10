@@ -6,7 +6,23 @@
  * `fetch`, `sleep` and `now` can be swapped out so tests run instantly without the network.
  */
 
-export const STAPI_BASE_URL = "https://stapi.co/api/v1/rest";
+export const STAPI_BASE_URL = "https://stapi.co/api";
+
+/**
+ * Types with a newer endpoint than v1. Checked on 2026-12-10: v1 spacecraft returns HTTP 500 for
+ * some ships (v2 works), and each v2 below has richer data (e.g. performer flags for the newer
+ * series, lists of owners and operators for spacecraft classes). Every other type is v1 only.
+ */
+export const API_VERSIONS: Readonly<Record<string, string>> = {
+  species: "v2",
+  spacecraftClass: "v2",
+  spacecraft: "v2",
+  performer: "v2",
+};
+
+/** The endpoint for a type, e.g. "/v2/rest/spacecraft". */
+export const endpointOf = (type: string) =>
+  `/${API_VERSIONS[type] ?? "v1"}/rest/${encodeURIComponent(type)}`;
 
 /** STAPI silently caps page sizes at 100, so asking for more only breaks our page math. */
 export const MAX_PAGE_SIZE = 100;
@@ -150,7 +166,7 @@ export function createStapiClient(options: StapiClientOptions = {}): StapiClient
     pageSize = MAX_PAGE_SIZE,
   ): Promise<SearchPage> {
     const size = Math.min(Math.max(1, pageSize), MAX_PAGE_SIZE);
-    const path = `/${encodeURIComponent(type)}/search?pageNumber=${pageNumber}&pageSize=${size}`;
+    const path = `${endpointOf(type)}/search?pageNumber=${pageNumber}&pageSize=${size}`;
     const body = await getJson(path);
     const records = payloadOf(body, path);
     if (!Array.isArray(records) || typeof body.page !== "object" || body.page === null) {
@@ -177,7 +193,7 @@ export function createStapiClient(options: StapiClientOptions = {}): StapiClient
   }
 
   async function getRecord(type: string, uid: string): Promise<StapiRecord | null> {
-    const path = `/${encodeURIComponent(type)}?uid=${encodeURIComponent(uid)}`;
+    const path = `${endpointOf(type)}?uid=${encodeURIComponent(uid)}`;
     // An unknown uid comes back as HTTP 200 with a null payload, not a 404.
     const record = payloadOf(await getJson(path), path);
     if (record === null) return null;
