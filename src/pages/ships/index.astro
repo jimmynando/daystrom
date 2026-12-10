@@ -1,0 +1,41 @@
+---
+import EntityLink from "../../components/EntityLink.astro";
+import Base from "../../layouts/Base.astro";
+import { loadDb } from "../../lib/data";
+import { count } from "../../lib/format";
+
+const db = await loadDb();
+const ships = db.registry;
+---
+
+<Base title="Starship registry">
+  <h1>Starship registry</h1>
+  <div class="tagline">{count(ships.length, "starship")}, sorted by name</div>
+  <table class="wiki">
+    <thead>
+      <tr>
+        <th>Name</th>
+        <th>Registry</th>
+        <th>Class</th>
+        <th>Operator</th>
+        <th>Status</th>
+      </tr>
+    </thead>
+    <tbody>
+      {ships.map((s) => {
+        const operator = s.operator ?? s.owner;
+        return (
+          <tr>
+            <td>
+              <EntityLink uid={s.uid} name={s.name} />
+            </td>
+            <td>{s.registry ?? ""}</td>
+            <td>{s.class && <EntityLink uid={s.class.uid} name={s.class.name} />}</td>
+            <td>{operator && <EntityLink uid={operator.uid} name={operator.name} />}</td>
+            <td>{[s.status, s.dateStatus && `(${s.dateStatus})`].filter(Boolean).join(" ")}</td>
+          </tr>
+        );
+      })}
+    </tbody>
+  </table>
+</Base>

@@ -1,17 +1,116 @@
 ---
+import EntityLink from "../components/EntityLink.astro";
+import Base from "../layouts/Base.astro";
+import { loadDb, num, recsOf, refOf, seriesInOrder, str } from "../lib/data";
+import { count, formatDate, yearOf } from "../lib/format";
+
+const db = await loadDb();
+const series = seriesInOrder(db);
+const n = (type: keyof typeof db.records) => db.records[type].size;
+
+// Featured: the episode with the biggest cast, so it links to the most pages.
+const featured = [...db.records.episode.values()].sort(
+  (a, b) => recsOf(b.characters).length - recsOf(a.characters).length,
+)[0];
+const featuredSeries = featured && refOf(featured.series);
+const featuredDirector = featured && recsOf(featured.directors)[0];
+
+const years = (s: (typeof series)[number]) => {
+  const from = yearOf(str(s.originalRunStartDate));
+  const to = yearOf(str(s.originalRunEndDate));
+  return from ? `${from}–${to ?? ""}` : "";
+};
+const browse: [label: string, total: number, href?: string][] = [
+  ["Episodes", n("episode"), "/episodes/"],
+  ["Films", n("movie")],
+  ["Characters", n("character")],
+  ["Starships", n("spacecraft"), "/ships/"],
+  ["Starship classes", n("spacecraftClass")],
+  ["Species", n("species")],
+  ["Organizations", n("organization")],
+  ["Performers", n("performer")],
+  ["Writers and directors", db.staff.size],
+];
 ---
 
-<html lang="en">
-  <head>
-    <meta charset="utf-8" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <link rel="icon" href="/favicon.ico" />
-    <meta name="viewport" content="width=device-width" />
-    <meta name="generator" content={Astro.generator} />
-    <title>Daystrom</title>
-  </head>
-  <body>
-    <h1>Daystrom</h1>
-    <p>A faster, more connected Star Trek encyclopedia. Under construction.</p>
-  </body>
-</html>
+<Base title="Daystrom">
+  <div class="welcome">
+    <h1>Welcome to Daystrom</h1>
+    <div class="stats">
+      {count(n("episode"), "episode")} · {count(n("character"), "character")} ·{" "}
+      {count(n("spacecraft"), "starship")} · {count(n("species"), "species", "species")}
+    </div>
+  </div>
+
+  <div class="portals">
+    <section class="portal">
+      <h3>Browse by series</h3>
+      <div class="body">
+        <ul>
+          {series.map((s) => (
+            <li>
+              <EntityLink uid={s.uid} /> {years(s) && <span class="pill">{years(s)}</span>}
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
+
+    {featured && (
+      <section class="portal">
+        <h3>Featured episode</h3>
+        <div class="body">
+          <b>
+            <EntityLink uid={featured.uid} />
+          </b>
+          <br />
+          <span class="generated">
+            {[
+              featuredSeries?.name,
+              num(featured.seasonNumber) != null &&
+                `Season ${featured.seasonNumber}, episode ${featured.episodeNumber}`,
+              formatDate(str(featured.usAirDate)) && `Aired ${formatDate(str(featured.usAirDate))}`,
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+          </span>
+          <p style="margin:8px 0 0">
+            {featuredDirector && (
+              <>
+                Directed by <EntityLink uid={featuredDirector.uid} />.{" "}
+              </>
+            )}
+            Features {count(recsOf(featured.characters).length, "character")}.
+          </p>
+        </div>
+      </section>
+    )}
+
+    <section class="portal">
+      <h3>Browse by type</h3>
+      <div class="body">
+        <ul>
+          {browse.map(([label, total, href]) => (
+            <li>
+              {href ? <a href={href}>{label}</a> : label} — {total.toLocaleString("en-US")}
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
+
+    <section class="portal">
+      <h3>Explore</h3>
+      <div class="body">
+        <ul>
+          <li>
+            <a href="/episodes/">Episode guide</a>, by series and season
+          </li>
+          <li>
+            <a href="/ships/">Starship registry</a>, with class, operator and status
+          </li>
+        </ul>
+      </div>
+    </section>
+  </div>
+</Base>

@@ -1,0 +1,26 @@
+---
+/**
+ * Table of contents. Pass the section titles the page actually renders (falsy entries are skipped,
+ * so a page can write `list.length > 0 && "Title"`). Short pages, under three sections, get none.
+ */
+import { slug } from "../lib/format";
+
+interface Props {
+  items: (string | false | null | undefined | 0)[];
+}
+
+const items = Astro.props.items.filter((t): t is string => typeof t === "string" && t !== "");
+---
+
+{items.length >= 3 && (
+  <nav class="toc" aria-label="Contents">
+    <b>Contents</b>
+    <ol>
+      {items.map((t) => (
+        <li>
+          <a href={`#${slug(t)}`}>{t}</a>
+        </li>
+      ))}
+    </ol>
+  </nav>
+)}

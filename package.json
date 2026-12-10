@@ -14,7 +14,9 @@
     "format:check": "prettier --check .",
     "test": "vitest run",
     "snapshot": "tsx scripts/snapshot.ts",
-    "derive": "tsx scripts/derive.ts"
+    "derive": "tsx scripts/derive.ts",
+    "prebuild": "npm run -s derive",
+    "predev": "npm run -s derive"
   },
   "dependencies": {
     "astro": "^7.4.1"

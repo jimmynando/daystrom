@@ -1,0 +1,24 @@
+---
+/**
+ * The infobox beside an entity's article. STAPI has no images, so instead of a picture it shows a
+ * band in the series colour with the page type. Put <InfoRow> and <InfoSection> inside.
+ */
+interface Props {
+  title: string;
+  kind: string;
+  /** Any CSS colour; defaults to the header navy. */
+  color?: string;
+}
+
+const { title, kind, color = "var(--header)" } = Astro.props;
+---
+
+<aside class="infobox">
+  <div class="ib-title">{title}</div>
+  <div class="ib-band" style={`--band: ${color}`}>
+    {kind}
+  </div>
+  <table>
+    <slot />
+  </table>
+</aside>

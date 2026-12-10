@@ -1,0 +1,72 @@
+---
+import InfoRow from "../../components/InfoRow.astro";
+import Infobox from "../../components/Infobox.astro";
+import LinkList from "../../components/LinkList.astro";
+import Section from "../../components/Section.astro";
+import EntityPage from "../../layouts/EntityPage.astro";
+import { loadDb, nameOf, refOf, refsOf, str } from "../../lib/data";
+import { joinList } from "../../lib/format";
+
+export async function getStaticPaths() {
+  const db = await loadDb();
+  return [...db.records.species.keys()].map((uid) => ({ params: { uid } }));
+}
+
+const db = await loadDb();
+const sp = db.records.species.get(Astro.params.uid!)!;
+const name = str(sp.name) ?? sp.uid;
+const homeworld = refOf(sp.homeworld);
+const quadrant = refOf(sp.quadrant);
+
+/** STAPI's yes/no traits, in reading order, as adjectives. */
+const TRAITS: [field: string, label: string][] = [
+  ["humanoidSpecies", "humanoid"],
+  ["reptilianSpecies", "reptilian"],
+  ["avianSpecies", "avian"],
+  ["telepathicSpecies", "telepathic"],
+  ["shapeshiftingSpecies", "shapeshifting"],
+  ["nonCorporealSpecies", "non-corporeal"],
+  ["spaceborneSpecies", "spaceborne"],
+  ["transDimensionalSpecies", "trans-dimensional"],
+  ["extraGalacticSpecies", "extragalactic"],
+  ["warpCapableSpecies", "warp-capable"],
+  ["extinctSpecies", "extinct"],
+  ["unnamedSpecies", "unnamed"],
+  ["alternateReality", "alternate-reality"],
+];
+const traits = TRAITS.filter(([field]) => sp[field] === true).map(([, label]) => label);
+
+// Characters from the species record, plus characters whose own record names this species.
+const members = new Set(refsOf(sp.characters).map((c) => c.uid));
+for (const ch of db.records.character.values()) {
+  if (refsOf(ch.characterSpecies).some((s) => s.uid === sp.uid)) members.add(ch.uid);
+}
+const characters = [...members].sort((a, b) => nameOf(db, a).localeCompare(nameOf(db, b)));
+
+const summary =
+  `The ${name} are ${traits.length ? `a ${joinList(traits)}` : "a"} species` +
+  (homeworld ? ` from ${homeworld.name}` : "") +
+  (quadrant ? `, in the ${quadrant.name}` : "") +
+  ".";
+---
+
+<EntityPage title={name} kind="Species" summary={summary}>
+  <Infobox slot="infobox" title={name} kind="Species">
+    <InfoRow label="Homeworld" value={homeworld?.name} />
+    <InfoRow label="Quadrant" value={quadrant?.name} />
+    {traits.length > 0 && (
+      <InfoRow label="Traits">
+        {traits.map((t) => (
+          <span class="pill">{t}</span>
+        ))}
+      </InfoRow>
+    )}
+    <InfoRow label="Characters" value={characters.length || null} />
+  </Infobox>
+
+  {characters.length > 0 && (
+    <Section title="Characters">
+      <LinkList uids={characters} limit={60} />
+    </Section>
+  )}
+</EntityPage>

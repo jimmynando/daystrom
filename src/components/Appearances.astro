@@ -1,0 +1,75 @@
+---
+/**
+ * Where a character or person appears: episodes grouped by series and season (one table row per
+ * season, episodes inline), then films. Pass episodes already sorted (see sortEpisodes).
+ */
+import { num, refOf, str } from "../lib/data";
+import type { Rec } from "../lib/data";
+import { count, yearOf } from "../lib/format";
+import EntityLink from "./EntityLink.astro";
+
+interface Props {
+  episodes: Rec[];
+  movies: Rec[];
+}
+
+const { episodes, movies } = Astro.props;
+
+interface Group {
+  series: string | null;
+  seasons: Map<number | null, Rec[]>;
+  total: number;
+}
+const groups = new Map<string, Group>();
+for (const ep of episodes) {
+  const series = refOf(ep.series);
+  const key = series?.uid ?? "unknown";
+  let g = groups.get(key);
+  if (!g) groups.set(key, (g = { series: series?.uid ?? null, seasons: new Map(), total: 0 }));
+  const season = num(ep.seasonNumber);
+  if (!g.seasons.has(season)) g.seasons.set(season, []);
+  g.seasons.get(season)!.push(ep);
+  g.total++;
+}
+---
+
+{[...groups.values()].map((g) => (
+  <>
+    <h3>
+      {g.series ? <EntityLink uid={g.series} /> : "Other episodes"} ({count(g.total, "episode")})
+    </h3>
+    <table class="wiki">
+      <tbody>
+        {[...g.seasons].map(([season, eps]) => (
+          <tr>
+            <td>{season == null ? "–" : `Season ${season}`}</td>
+            <td>
+              {eps.map((ep, i) => (
+                <>
+                  {i > 0 && " · "}
+                  <EntityLink uid={ep.uid} />
+                </>
+              ))}
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </>
+))}
+{movies.length > 0 && (
+  <>
+    <h3>Films ({movies.length})</h3>
+    <p class="links">
+      {movies.map((m, i) => (
+        <>
+          {i > 0 && " · "}
+          <i>
+            <EntityLink uid={m.uid} />
+          </i>
+          {yearOf(str(m.usReleaseDate)) && ` (${yearOf(str(m.usReleaseDate))})`}
+        </>
+      ))}
+    </p>
+  </>
+)}

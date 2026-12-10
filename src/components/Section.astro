@@ -1,0 +1,13 @@
+---
+/** An article section: an underlined heading with an anchor the table of contents links to. */
+import { slug } from "../lib/format";
+
+interface Props {
+  title: string;
+}
+
+const { title } = Astro.props;
+---
+
+<h2 id={slug(title)}>{title}</h2>
+<slot />

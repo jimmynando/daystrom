@@ -1,0 +1,60 @@
+---
+/** A table of episodes: number, title, air date, stardate and (optionally) series and director. */
+import { loadDb, num, recsOf, refOf, str } from "../lib/data";
+import type { Rec } from "../lib/data";
+import { formatDate, range } from "../lib/format";
+import EntityLink from "./EntityLink.astro";
+
+interface Props {
+  episodes: Rec[];
+  showSeries?: boolean;
+  showDirector?: boolean;
+}
+
+const { episodes, showSeries = false, showDirector = false } = Astro.props;
+const db = await loadDb();
+// Directors are only in full episode records, so the column is blank for unfetched episodes.
+const directors = (uid: string) => recsOf(db.records.episode.get(uid)?.directors);
+---
+
+<table class="wiki">
+  <thead>
+    <tr>
+      {showSeries && <th>Series</th>}
+      <th>No.</th>
+      <th>Title</th>
+      <th>Aired</th>
+      <th>Stardate</th>
+      {showDirector && <th>Director</th>}
+    </tr>
+  </thead>
+  <tbody>
+    {episodes.map((ep) => (
+      <tr>
+        {showSeries && (
+          <td>{str((ep.series as Rec | null)?.abbreviation) ?? refOf(ep.series)?.name ?? ""}</td>
+        )}
+        <td class="num">
+          {num(ep.seasonNumber) != null && num(ep.episodeNumber) != null
+            ? `${ep.seasonNumber}×${String(ep.episodeNumber).padStart(2, "0")}`
+            : (num(ep.episodeNumber) ?? "")}
+        </td>
+        <td>
+          <EntityLink uid={ep.uid} />
+        </td>
+        <td class="nowrap">{formatDate(str(ep.usAirDate)) ?? ""}</td>
+        <td class="num">{range(num(ep.stardateFrom), num(ep.stardateTo)) ?? ""}</td>
+        {showDirector && (
+          <td>
+            {directors(ep.uid).map((d, i) => (
+              <>
+                {i > 0 && ", "}
+                <EntityLink uid={d.uid} />
+              </>
+            ))}
+          </td>
+        )}
+      </tr>
+    ))}
+  </tbody>
+</table>

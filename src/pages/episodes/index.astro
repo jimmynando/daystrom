@@ -1,0 +1,41 @@
+---
+import EntityLink from "../../components/EntityLink.astro";
+import EpisodeTable from "../../components/EpisodeTable.astro";
+import Base from "../../layouts/Base.astro";
+import { loadDb, num, refOf, sortEpisodes } from "../../lib/data";
+import type { Rec } from "../../lib/data";
+import { count, slug } from "../../lib/format";
+
+const db = await loadDb();
+// Grouped by series (broadcast order), then season. Filters and sorting come in step 6.
+const groups = new Map<string, Map<number | null, Rec[]>>();
+for (const ep of sortEpisodes(db, db.records.episode.keys())) {
+  const series = refOf(ep.series)?.uid ?? "";
+  if (!groups.has(series)) groups.set(series, new Map());
+  const seasons = groups.get(series)!;
+  const n = num(ep.seasonNumber);
+  if (!seasons.has(n)) seasons.set(n, []);
+  seasons.get(n)!.push(ep);
+}
+const total = db.records.episode.size;
+---
+
+<Base title="Episode guide">
+  <h1>Episode guide</h1>
+  <div class="tagline">
+    {count(total, "episode")} in {count(groups.size, "series", "series")}, in broadcast order
+  </div>
+  {[...groups].map(([series, seasons]) => (
+    <>
+      <h2 id={slug(series || "other")}>
+        {series ? <EntityLink uid={series} /> : "Other episodes"}
+      </h2>
+      {[...seasons].map(([n, episodes]) => (
+        <>
+          {n != null && <h3>Season {n}</h3>}
+          <EpisodeTable episodes={episodes} showDirector />
+        </>
+      ))}
+    </>
+  ))}
+</Base>

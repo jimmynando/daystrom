@@ -1,0 +1,17 @@
+---
+/** One infobox row. Pass `value` for plain text, or use the slot for links. Empty values hide the row. */
+interface Props {
+  label: string;
+  value?: string | number | null;
+}
+
+const { label, value } = Astro.props;
+const hasSlot = Astro.slots.has("default");
+---
+
+{(hasSlot || (value !== undefined && value !== null && value !== "")) && (
+  <tr>
+    <th scope="row">{label}</th>
+    <td>{hasSlot ? <slot /> : value}</td>
+  </tr>
+)}

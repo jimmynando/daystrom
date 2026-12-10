@@ -1,0 +1,140 @@
+---
+/**
+ * Performers (full STAPI records) and crew such as writers and directors (details embedded in
+ * episode and movie records, since staff isn't in the snapshot) share one page template.
+ */
+import Appearances from "../../components/Appearances.astro";
+import InfoRow from "../../components/InfoRow.astro";
+import InfoSection from "../../components/InfoSection.astro";
+import Infobox from "../../components/Infobox.astro";
+import LinkList from "../../components/LinkList.astro";
+import Section from "../../components/Section.astro";
+import Toc from "../../components/Toc.astro";
+import EntityPage from "../../layouts/EntityPage.astro";
+import { loadDb, nameOf, refsOf, sortEpisodes, sortMovies, str } from "../../lib/data";
+import type { Credit } from "../../lib/data";
+import { count, formatDate, joinList } from "../../lib/format";
+
+export async function getStaticPaths() {
+  const db = await loadDb();
+  return [...db.records.performer.keys(), ...db.staff.keys()].map((uid) => ({ params: { uid } }));
+}
+
+const db = await loadDb();
+const uid = Astro.params.uid!;
+const person = db.records.performer.get(uid) ?? db.staff.get(uid)!;
+const name = str(person.name) ?? uid;
+const GENDERS: Record<string, string> = { M: "Male", F: "Female" };
+
+/** Section order and wording for each role. */
+const ROLES: [role: string, heading: string, noun: string][] = [
+  ["Performer", "Performances", "performer"],
+  ["Director", "As director", "director"],
+  ["Writer", "As writer", "writer"],
+  ["Teleplay", "Teleplays", "writer"],
+  ["Screenplay", "Screenplays", "writer"],
+  ["Story", "Stories", "writer"],
+  ["Producer", "As producer", "producer"],
+  ["Stunt performer", "Stunt work", "stunt performer"],
+  ["Stand-in", "As stand-in", "stand-in"],
+];
+const credits = db.credits.get(uid) ?? [];
+const byRole = ROLES.map(([role, heading]) => {
+  const mine = credits.filter((c: Credit) => c.role === role);
+  return {
+    heading,
+    episodes: sortEpisodes(
+      db,
+      mine.filter((c) => c.kind === "episode").map((c) => c.work),
+    ),
+    movies: sortMovies(
+      db,
+      mine.filter((c) => c.kind === "movie").map((c) => c.work),
+    ),
+  };
+}).filter((r) => r.episodes.length + r.movies.length > 0);
+
+/** Which shows a performer worked on, from STAPI's per-series flags. */
+const SHOWS: [field: string, label: string][] = [
+  ["tosPerformer", "TOS"],
+  ["tasPerformer", "TAS"],
+  ["tngPerformer", "TNG"],
+  ["ds9Performer", "DS9"],
+  ["voyPerformer", "VOY"],
+  ["entPerformer", "ENT"],
+  ["disPerformer", "DIS"],
+  ["picPerformer", "PIC"],
+  ["ldPerformer", "LD"],
+  ["proPerformer", "PRO"],
+  ["snwPerformer", "SNW"],
+  ["filmPerformer", "Films"],
+  ["videoGamePerformer", "Video games"],
+  ["audiobookPerformer", "Audiobooks"],
+];
+const shows = SHOWS.filter(([field]) => person[field] === true).map(([, label]) => label);
+const characters = refsOf(person.characters)
+  .map((c) => c.uid)
+  .sort((a, b) => nameOf(db, a).localeCompare(nameOf(db, b)));
+
+const born = [formatDate(str(person.dateOfBirth)), str(person.placeOfBirth)]
+  .filter(Boolean)
+  .join(", ");
+const died = [formatDate(str(person.dateOfDeath)), str(person.placeOfDeath)]
+  .filter(Boolean)
+  .join(", ");
+
+const nouns = [
+  ...new Set(
+    ROLES.filter(([role]) => credits.some((c) => c.role === role)).map(([, , noun]) => noun),
+  ),
+];
+const episodeCount = new Set(credits.filter((c) => c.kind === "episode").map((c) => c.work)).size;
+const movieCount = new Set(credits.filter((c) => c.kind === "movie").map((c) => c.work)).size;
+const work = [
+  episodeCount && count(episodeCount, "episode"),
+  movieCount && count(movieCount, "film"),
+].filter((w): w is string => !!w);
+const kind = nouns.length ? nouns[0][0].toUpperCase() + nouns[0].slice(1) : "Person";
+const summary =
+  `${name} is ${nouns.length ? `a ${joinList(nouns)}` : "a person"} on Star Trek` +
+  (work.length ? `, credited on ${joinList(work)}` : "") +
+  "." +
+  (characters.length
+    ? ` Played ${joinList(characters.slice(0, 3).map((c) => nameOf(db, c)))}${characters.length > 3 ? ` and ${count(characters.length - 3, "other character")}` : ""}.`
+    : "");
+---
+
+<EntityPage title={name} kind={kind} summary={summary}>
+  <Infobox slot="infobox" title={name} kind={kind}>
+    <InfoRow
+      label="Birth name"
+      value={str(person.birthName) !== name ? str(person.birthName) : null}
+    />
+    <InfoRow label="Gender" value={GENDERS[str(person.gender) ?? ""] ?? str(person.gender)} />
+    <InfoRow label="Born" value={born} />
+    <InfoRow label="Died" value={died} />
+    {(shows.length > 0 || episodeCount > 0 || movieCount > 0) && <InfoSection title="Star Trek" />}
+    {shows.length > 0 && (
+      <InfoRow label="Worked on">
+        {shows.map((s) => (
+          <span class="pill">{s}</span>
+        ))}
+      </InfoRow>
+    )}
+    <InfoRow label="Episodes" value={episodeCount || null} />
+    <InfoRow label="Films" value={movieCount || null} />
+  </Infobox>
+
+  <Toc items={[characters.length > 0 && "Characters played", ...byRole.map((r) => r.heading)]} />
+
+  {characters.length > 0 && (
+    <Section title="Characters played">
+      <LinkList uids={characters} />
+    </Section>
+  )}
+  {byRole.map((r) => (
+    <Section title={r.heading}>
+      <Appearances episodes={r.episodes} movies={r.movies} />
+    </Section>
+  ))}
+</EntityPage>
