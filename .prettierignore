@@ -1,0 +1,8 @@
+# mockups are throwaway drafts: not formatted
+/mockups/
+/data/
+node_modules/
+dist/
+.astro/
+package-lock.json
+*.md
