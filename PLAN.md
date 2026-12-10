@@ -1,6 +1,6 @@
 # Plan: Daystrom, a faster, more connected Star Trek encyclopedia (portfolio project)
 
-**Status (2026-12-10):** planning. The layout is a first draft (see "Layout" below), and no code has been written yet.
+**Status (2026-12-10):** step 1 (scaffold) is done on `feat/mvp`. The layout is still a first draft (see "Layout" below).
 
 ## Context
 Memory Alpha is the main Star Trek fan wiki. It's thorough, but it runs on Fandom, which means it is cluttered with ads, slow, and built around long articles. Its data is hard to browse by *connection*: who appeared with whom, which ships belong to which class, and what happened when.
