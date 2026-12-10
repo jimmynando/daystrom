@@ -1,0 +1,128 @@
+# Plan: Daystrom, a faster, more connected Star Trek encyclopedia (portfolio project)
+
+**Status (2026-12-10):** planning. The layout is a first draft (see "Layout" below), and no code has been written yet.
+
+## Context
+Memory Alpha is the main Star Trek fan wiki. It's thorough, but it runs on Fandom, which means it is cluttered with ads, slow, and built around long articles. Its data is hard to browse by *connection*: who appeared with whom, which ships belong to which class, and what happened when.
+
+The goal is a **personal / portfolio** site that is better at two things:
+1. **Fast, clean reading:** instant pages, instant search, no clutter, and good typography, with light and dark themes.
+2. **Exploring connections:** an episode guide, a starship registry, a timeline, and linked lists on every page ("appears in", "often appears with", "crew", "same class"). There are **no graph visualizations**; that was decided on 2026-12-10.
+
+**Content source:** STAPI (`https://stapi.co/api/v1/rest`), a free Star Trek API that needs no key. I checked it live on 2026-12-10:
+- Counts: 860 episodes, 7,571 characters, 1,443 spacecraft, 759 species, 6,822 performers, 578 organizations, 2,502 locations and 12 series.
+- Search: `GET /{type}/search?pageNumber=N&pageSize=…` returns lightweight records with a `page.totalPages` count.
+- Full records: `GET /{type}?uid=…` returns a full record **with its relationships**. An episode lists its `characters`, `performers`, `writers`, `directors`, `series` and `season`. A character lists its `episodes`, `movies`, `characterSpecies`, `characterRelations` and `organizations`.
+- STAPI has **no prose**, only structured facts. Version 1 pages are therefore "fact cards plus connections", not articles. Prose can come later.
+- The data has gaps, and some major characters list only a few episodes, so the UI must handle missing fields gracefully.
+
+Project name: **Daystrom**. Project folder: `/home/fernando/repos/daystrom` (avoid "Memory Alpha" and official logos). It will be a new git repo, with work done on a `feat/mvp` branch.
+
+## Approach (and why)
+- **Astro + TypeScript**, a static site generator. Every page is built ahead of time as plain HTML, so pages load almost instantly, there's no server to run, and hosting is free (GitHub Pages, Netlify or Cloudflare Pages). JavaScript is shipped only for interactive pieces, which Astro calls "islands". I'm choosing it over Next.js because this site doesn't need a server or a database.
+- **One-time data snapshot, not live API calls.** A script downloads STAPI into local JSON files once (resumable and polite, at about 4 requests per second). The site then builds from those files. The builds are fast and work offline, and we don't hammer a free API.
+- **Pagefind** handles search. It's a static search library that indexes the built HTML and needs no search server.
+- The tooling matches your other repos: npm, `tsx` for scripts, `vitest`, eslint and prettier.
+
+## Project layout
+```
+daystrom/
+  mockups/           # static HTML layout drafts (not part of the build)
+  scripts/
+    snapshot.ts      # download STAPI → data/raw/{type}/{uid}.json (skips files already on disk)
+    derive.ts        # build reverse indexes → data/derived/*.json
+    lib/stapi.ts     # fetch client: paging, throttle, retry with backoff
+  data/raw/          # gitignored, about 20k JSON files
+  data/derived/      # small, committed: episode list, ship registry, timeline, co-appearances
+  src/
+    lib/data.ts      # load and type raw and derived data for pages
+    layouts/Base.astro
+    components/      # Infobox, EntityLink, HoverPreview (island), FilterTable (island)
+    pages/
+      index.astro
+      episodes/index.astro, episodes/[uid].astro
+      characters/[uid].astro
+      species/[uid].astro
+      ships/index.astro, ships/[uid].astro, ship-classes/[uid].astro
+      series/[uid].astro
+      people/[uid].astro         # performers and crew
+      timeline.astro
+      search.astro
+  tests/             # vitest: stapi client and derive functions, with fixture JSON
+```
+
+## Steps
+1. **Scaffold.** `npm create astro@latest` (minimal template, TypeScript strict), then add eslint, prettier and vitest, and `git init` on `feat/mvp`.
+2. **Data client** (`scripts/lib/stapi.ts`). This covers paging through `/search`, getting full records by `uid`, a throttle of about 4 requests per second, retries on 5xx errors and timeouts, and a custom User-Agent with a generic project name.
+3. **Snapshot** (`npm run snapshot`). This covers series, seasons, episodes, movies, characters, species, spacecraft, spacecraft classes, organizations and performers (about 18k full records). It saves one file per record and skips files already on disk, so an interrupted run can resume. A full run takes about 1–1.5 hours, once. A `--limit` flag gives quick dev runs.
+4. **Derive** (`npm run derive`). This builds the views STAPI doesn't provide directly:
+   - an episode guide list (series, season, number, air date, in-universe year)
+   - character co-appearances (characters who share episodes, with counts)
+   - a ship registry (class, owner, operator, status) plus a class → ships index
+   - timeline entries (in-universe year and air date for episodes and movies)
+5. **Pages and layout.** Follow the "Layout" section below: a classic wiki look with the Daystrom style (original colors, not copied from the shows). Each entity page has an infobox, linked related entities, and "appears in" lists. Missing data is hidden rather than shown as "null".
+6. **Explore features:**
+   - **Episode guide:** filter by series, season and year, and sort by air date or in-universe date.
+   - **Starship registry:** filter by class, owner and status, and click through to each class.
+   - **Timeline:** a single page you can switch between in-universe order and broadcast order.
+7. **Search.** Run Pagefind after `astro build`, and add a search box in the header with a keyboard shortcut (`/`).
+8. **Attribution page.** STAPI's data is derived from Memory Alpha, which is licensed CC BY-NC. The page credits both, links to them, and states that this is a non-commercial fan project with no affiliation to Paramount.
+
+## Layout (draft, not final)
+Draft 1 mockup: `mockups/layout-draft-1.html` (open it in a browser and use the bar at the top to switch pages). It uses sample data that hasn't been checked. It's a throwaway file: only the decisions carry over to the Astro build.
+
+**Decided so far**
+- A **classic wiki look**, similar to Wikipedia: a serif title, a table of contents, sections with underlined headings and an infobox. The style is called **Daystrom**, not LCARS.
+- **No graphs.** Connections are shown as linked lists and tables.
+- Hover previews: resting the pointer on an entity link shows a small summary card.
+- A one-line summary at the top of each entity page, generated from the data (STAPI has no prose), and labelled as generated.
+
+**In draft 1 (still open for change)**
+- Header: the Daystrom name on the left and a search box (`/` shortcut) on the right.
+- A left sidebar for navigation (main sections and series), hidden on mobile.
+- Entity pages: the article in the main column and the infobox in its own right column. On mobile the infobox moves to the top.
+- List pages (episode guide, registry): filters above a dense, sortable table.
+- Home: a welcome line with counts, a large search box, and boxes for browsing by series, browsing by type, a featured episode and exploring.
+- Colors: navy header with an amber accent line; light and dark themes.
+
+**Open questions**
+1. Light or dark as the default?
+2. Keep the left sidebar, or use a top bar only?
+3. Should the infobox sit beside the article, or come first?
+4. Should we compare two or three style directions (denser, more spacious, more sci-fi) before deciding?
+5. Pages not mocked yet: species, series, people, timeline, search results and attribution.
+
+## Images and assets
+**The rule:** no copyrighted Star Trek images. STAPI has no images. Screenshots, promo photos, logos and ship renders belong to Paramount. Memory Alpha's images are used there under "fair use" and aren't covered by its CC BY-NC license, so we don't reuse them.
+
+**Version 1 works without images:**
+- The infobox drops the "no image" placeholder from draft 1. Instead it shows a generated header: a colored band for the series, plus an icon for the page type (character, ship, episode, species and so on).
+- Icons come from a free icon set (Lucide, ISC license, which allows reuse).
+- Fonts are free web fonts, chosen during the layout work.
+- I'll make a simple text logo and a favicon (browser-tab icon) as SVG unless you bring a logo idea.
+
+**What you can bring (all optional):**
+1. A logo idea: a sketch or a "like X" note.
+2. Style references: screenshots of sites, palettes or fonts you like. These are for discussion only and won't be put on the site.
+3. Portfolio details: a short bio and links for an "About" page.
+4. Your own artwork (drawings or renders), which is fine to use.
+
+**Please don't bring** screenshots or official Star Trek art for use on the site.
+
+## Later (not in the MVP)
+- Short summaries, either written by you or as attributed Memory Alpha excerpts.
+- A spoiler-free mode and a watch tracker.
+- Freely licensed photos from Wikimedia Commons (actors, real props and studio models), with each picture's source and license tracked and credited.
+- Deployment to Cloudflare Pages or GitHub Pages (I'll ask before deploying).
+
+## Verification
+- `npm test`: vitest runs the stapi client (paging, retry and resume, with HTTP mocked) and the derive functions (co-appearances and registry built from fixture JSON).
+- `npm run snapshot -- --limit 50 && npm run derive && npm run build` should complete with no errors on a small dataset. After that comes one full snapshot and build.
+- `npm run preview`, then manually check:
+  - An episode page links to its characters, and back.
+  - The episode guide filters work.
+  - Search finds "Enterprise" and "Picard".
+  - Hover previews appear on entity links.
+  - A Lighthouse run on an entity page scores performance ≥ 95.
+- `npm run lint` and `astro check` (type checking) should be clean.
+- I'll report honestly what passed, what failed and what I skipped. I won't commit anything without your OK.
