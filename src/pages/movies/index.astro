@@ -1,0 +1,16 @@
+---
+import AzIndex from "../../components/AzIndex.astro";
+import { loadDb, sortMovies, str } from "../../lib/data";
+import { count, yearOf } from "../../lib/format";
+
+const db = await loadDb();
+const uids = sortMovies(db, db.records.movie.keys()).map((m) => m.uid);
+---
+
+<AzIndex
+  title="Films"
+  tagline={`${count(uids.length, "film")}, in release order`}
+  uids={uids}
+  letters={false}
+  note={(uid) => yearOf(str(db.known.get(uid)?.usReleaseDate))}
+/>

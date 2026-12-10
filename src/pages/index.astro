@@ -1,119 +1,341 @@
 ---
 import EntityLink from "../components/EntityLink.astro";
+import Icon from "../components/Icon.astro";
 import Base from "../layouts/Base.astro";
-import { loadDb, num, recsOf, refOf, seriesInOrder, str } from "../lib/data";
-import { count, formatDate, yearOf } from "../lib/format";
+import { loadDb, num, recsOf, refOf, refsOf, seriesInOrder, str } from "../lib/data";
+import { count, formatDate, seriesColor, yearOf } from "../lib/format";
+import type { IconName } from "../lib/icons";
 
 const db = await loadDb();
 const series = seriesInOrder(db);
 const n = (type: keyof typeof db.records) => db.records[type].size;
+const people = new Set([...db.records.performer.keys(), ...db.staff.keys()]).size;
+const top = <T,>(list: T[], score: (t: T) => number, k: number) =>
+  [...list].sort((a, b) => score(b) - score(a)).slice(0, k);
 
-// Featured: the episode with the biggest cast, so it links to the most pages.
-const featured = [...db.records.episode.values()].sort(
-  (a, b) => recsOf(b.characters).length - recsOf(a.characters).length,
-)[0];
-const featuredSeries = featured && refOf(featured.series);
-const featuredDirector = featured && recsOf(featured.directors)[0];
+const tiles: [label: string, href: string, icon: IconName, total?: number][] = [
+  ["Series", "/series/", "tv", n("series")],
+  ["Episodes", "/episodes/", "clapperboard", n("episode")],
+  ["Films", "/movies/", "film", n("movie")],
+  ["Characters", "/characters/", "users", n("character")],
+  ["Starships", "/ships/", "rocket", n("spacecraft")],
+  ["Ship classes", "/ship-classes/", "layers", n("spacecraftClass")],
+  ["Species", "/species/", "dna", n("species")],
+  ["Organizations", "/organizations/", "landmark", n("organization")],
+  ["People", "/people/", "contact", people],
+  ["Timeline", "/timeline/", "calendar-clock"],
+  ["Search", "/search/", "search"],
+  ["Attribution", "/attribution/", "info"],
+];
 
-const years = (s: (typeof series)[number]) => {
-  const from = yearOf(str(s.originalRunStartDate));
-  const to = yearOf(str(s.originalRunEndDate));
-  return from ? `${from}–${to ?? ""}` : "";
+// ---- Featured: picked from the data, so they change as the snapshot grows ----
+const appearancesOf = (uid: string) => {
+  const a = db.appearances.get(uid);
+  return (a?.episodes.size ?? 0) + (a?.movies.size ?? 0);
 };
-const browse: [label: string, total: number, href?: string][] = [
-  ["Episodes", n("episode"), "/episodes/"],
-  ["Films", n("movie")],
-  ["Characters", n("character")],
-  ["Starships", n("spacecraft"), "/ships/"],
-  ["Starship classes", n("spacecraftClass")],
-  ["Species", n("species")],
-  ["Organizations", n("organization")],
-  ["Performers", n("performer")],
-  ["Writers and directors", db.staff.size],
+
+// The episode with the biggest cast, so it links to the most pages.
+const episode = top([...db.records.episode.values()], (e) => recsOf(e.characters).length, 1)[0];
+const episodeSeries = episode && db.known.get(refOf(episode.series)?.uid ?? "");
+const director = episode && refsOf(episode.directors)[0];
+
+// The character seen in the most episodes and films, coloured by the series of their first one.
+const character = top([...db.records.character.values()], (c) => appearancesOf(c.uid), 1)[0];
+const characterSpecies = character && refsOf(character.characterSpecies)[0];
+const firstEpisode = character && [...(db.appearances.get(character.uid)?.episodes ?? [])][0];
+const firstSeries = db.known.get(refOf(db.known.get(firstEpisode ?? "")?.series)?.uid ?? "");
+const performer = character && refsOf(character.performers)[0];
+
+// The ship with the most registry details filled in.
+const ship = top(
+  db.registry,
+  (s) => [s.registry, s.class, s.operator ?? s.owner, s.status].filter(Boolean).length,
+  1,
+)[0];
+const shipOperator = ship && (ship.operator ?? ship.owner);
+
+const cards = [
+  episode && {
+    tag: "Episode",
+    icon: "clapperboard" as const,
+    href: db.hrefs.get(episode.uid),
+    color: seriesColor(str(episodeSeries?.abbreviation)),
+    meta: [
+      str(episodeSeries?.abbreviation),
+      num(episode.seasonNumber) != null && `${episode.seasonNumber}×${episode.episodeNumber}`,
+      yearOf(str(episode.usAirDate)) && `aired ${yearOf(str(episode.usAirDate))}`,
+    ],
+    title: str(episode.title) ?? episode.uid,
+    text: [
+      director && `Directed by ${director.name}`,
+      count(recsOf(episode.characters).length, "character"),
+    ],
+  },
+  character && {
+    tag: "Character",
+    icon: "users" as const,
+    href: db.hrefs.get(character.uid),
+    color: seriesColor(str(firstSeries?.abbreviation)),
+    meta: [characterSpecies?.name, count(appearancesOf(character.uid), "appearance")],
+    title: str(character.name) ?? character.uid,
+    text: [performer && `Played by ${performer.name}`],
+  },
+  ship && {
+    tag: "Starship",
+    icon: "rocket" as const,
+    href: db.hrefs.get(ship.uid),
+    color: "var(--band-default)",
+    meta: [ship.registry, ship.class?.name],
+    title: ship.name,
+    text: [shipOperator && `Operated by ${shipOperator.name}`, ship.status],
+  },
+].filter((c) => !!c);
+
+// ---- Aired on this day: every first air date, by month and day ----
+type Aired = [year: string, label: string, title: string, href: string | null];
+const aired: Record<string, Aired[]> = {};
+const addAired = (date: string | null, label: string, title: string, uid: string) => {
+  if (!date || date.length < 10) return;
+  (aired[date.slice(5, 10)] ??= []).push([
+    date.slice(0, 4),
+    label,
+    title,
+    db.hrefs.get(uid) ?? null,
+  ]);
+};
+for (const e of db.episodes) addAired(e.airDate, e.series?.abbreviation ?? "", e.title, e.uid);
+for (const m of db.records.movie.values())
+  addAired(str(m.usReleaseDate), "Film", str(m.title) ?? m.uid, m.uid);
+for (const list of Object.values(aired)) list.sort((a, b) => a[0].localeCompare(b[0]));
+
+// Rendered for the build date; the script below redraws it for the visitor's own date.
+const today = new Date().toISOString().slice(0, 10);
+const todayList = aired[today.slice(5)] ?? [];
+const dayTitle = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long" }).format(
+  new Date(today),
+);
+
+// ---- Discover: the most connected records of each kind ----
+const charactersBy = new Map<string, number>();
+const membersBy = new Map<string, number>();
+for (const c of db.records.character.values()) {
+  for (const s of refsOf(c.characterSpecies))
+    charactersBy.set(s.uid, (charactersBy.get(s.uid) ?? 0) + 1);
+  for (const o of refsOf(c.organizations)) membersBy.set(o.uid, (membersBy.get(o.uid) ?? 0) + 1);
+}
+const shipsByClass = new Map<string, number>();
+for (const s of db.registry)
+  if (s.class) shipsByClass.set(s.class.uid, (shipsByClass.get(s.class.uid) ?? 0) + 1);
+const orgScores = new Map(
+  [...db.records.organization.keys()].map((uid) => [
+    uid,
+    (membersBy.get(uid) ?? 0) + (db.ships.get(uid)?.size ?? 0),
+  ]),
+);
+const ranked = (scores: Map<string, number>, k: number) =>
+  top(
+    [...scores.keys()].filter((uid) => db.hrefs.has(uid)),
+    (uid) => scores.get(uid)!,
+    k,
+  );
+const discover: [heading: string, uids: string[], more?: [label: string, href: string]][] = [
+  ["Series", series.map((s) => s.uid)],
+  [
+    "Most-seen characters",
+    top([...db.records.character.keys()], appearancesOf, 12),
+    ["all characters", "/characters/"],
+  ],
+  ["Largest starship classes", ranked(shipsByClass, 8), ["registry", "/ships/"]],
+  ["Species", ranked(charactersBy, 10), ["all species", "/species/"]],
+  ["Organizations", ranked(orgScores, 8), ["all organizations", "/organizations/"]],
+];
+const stats: [total: number, label: string][] = [
+  [n("episode"), "episodes"],
+  [n("movie"), "films"],
+  [n("character"), "characters"],
+  [n("spacecraft"), "starships"],
+  [n("species"), "species"],
+  [people, "people"],
 ];
 ---
 
 <Base title="Daystrom">
-  <div class="welcome">
-    <h1>Welcome to Daystrom</h1>
-    <div class="stats">
-      {count(n("episode"), "episode")} · {count(n("character"), "character")} ·{" "}
-      {count(n("spacecraft"), "starship")} · {count(n("species"), "species", "species")}
+  <div class="hero">
+    <h1>
+      Daystrom<span>.</span>
+    </h1>
+    <p>The Star Trek database, built from open data</p>
+    <a class="pill-search" href="/search/" data-search-open>
+      <Icon name="search" />
+      Search <kbd>/</kbd>
+    </a>
+  </div>
+
+  <nav class="tiles" aria-label="Browse">
+    {tiles.map(([label, href, icon, total]) => (
+      <a class="tile" href={href} data-search-open={href === "/search/" ? "" : undefined}>
+        <Icon name={icon} />
+        {label}
+        {total !== undefined && <small>{total.toLocaleString("en-US")}</small>}
+      </a>
+    ))}
+  </nav>
+
+  {cards.length > 0 && (
+    <>
+      <div class="divider">Featured</div>
+      <div class="featured">
+        {cards.map((c) => (
+          <a class="card" href={c.href} style={`--band: ${c.color}`}>
+            <span class="tag">{c.tag}</span>
+            <Icon name={c.icon} class="big" />
+            <div class="meta">{c.meta.filter(Boolean).join(" · ")}</div>
+            <h3>{c.title}</h3>
+            <p>{c.text.filter(Boolean).join(" · ")}</p>
+          </a>
+        ))}
+      </div>
+    </>
+  )}
+
+  <div class="row2">
+    <section class="box">
+      <h3 id="onday-title">{dayTitle}</h3>
+      <div class="sub">First aired on this day</div>
+      <div class="tabs" id="onday-tabs" hidden></div>
+      <ul class="onday" id="onday-list">
+        {todayList.map(([year, label, title, href]) => (
+          <li>
+            <span class="yr">{year}</span>
+            <span class="sr">{label}</span>
+            {href ? <a href={href}>{title}</a> : <span>{title}</span>}
+          </li>
+        ))}
+        {todayList.length === 0 && (
+          <li>
+            <span class="none">Nothing in this snapshot first aired on this day.</span>
+          </li>
+        )}
+      </ul>
+    </section>
+
+    <section class="box">
+      <h3>About this database</h3>
+      <div class="sub">Facts only, from STAPI and Memory Alpha</div>
+      <ul class="stats">
+        {stats.map(([total, label]) => (
+          <li>
+            <b>{total.toLocaleString("en-US")}</b> {label}
+          </li>
+        ))}
+      </ul>
+      <div class="sub">Built {formatDate(today)}</div>
+      <a class="btn primary" href="/episodes/">
+        Browse the episode guide
+      </a>
+      <a class="btn" href="/attribution/">
+        Attribution and licence
+      </a>
+    </section>
+  </div>
+
+  <section class="box discover">
+    <h3>Discover Daystrom</h3>
+    <div class="sub">The most connected pages of each kind</div>
+    <div class="groups">
+      {discover
+        .filter(([, uids]) => uids.length > 0)
+        .map(([heading, uids, more]) => (
+          <div class="group">
+            <div class="divider">{heading}</div>
+            <p class="links">
+              {uids.map((uid, i) => (
+                <>
+                  {i > 0 && " · "}
+                  <EntityLink uid={uid} />
+                </>
+              ))}
+              {more && (
+                <>
+                  {" "}
+                  (<a href={more[1]}>{more[0]}</a>)
+                </>
+              )}
+            </p>
+          </div>
+        ))}
+      <div class="group">
+        <div class="divider">Explore</div>
+        <p class="links">
+          <a href="/episodes/">Episode guide</a> · <a href="/ships/">Starship registry</a> ·{" "}
+          <a href="/timeline/">Timeline</a> · <a href="/search/">Search</a>
+        </p>
+      </div>
     </div>
-  </div>
+  </section>
 
-  <div class="portals">
-    <section class="portal">
-      <h3>Browse by series</h3>
-      <div class="body">
-        <ul>
-          {series.map((s) => (
-            <li>
-              <EntityLink uid={s.uid} /> {years(s) && <span class="pill">{years(s)}</span>}
-            </li>
-          ))}
-        </ul>
-      </div>
-    </section>
-
-    {featured && (
-      <section class="portal">
-        <h3>Featured episode</h3>
-        <div class="body">
-          <b>
-            <EntityLink uid={featured.uid} />
-          </b>
-          <br />
-          <span class="generated">
-            {[
-              featuredSeries?.name,
-              num(featured.seasonNumber) != null &&
-                `Season ${featured.seasonNumber}, episode ${featured.episodeNumber}`,
-              formatDate(str(featured.usAirDate)) && `Aired ${formatDate(str(featured.usAirDate))}`,
-            ]
-              .filter(Boolean)
-              .join(" · ")}
-          </span>
-          <p style="margin:8px 0 0">
-            {featuredDirector && (
-              <>
-                Directed by <EntityLink uid={featuredDirector.uid} />.{" "}
-              </>
-            )}
-            Features {count(recsOf(featured.characters).length, "character")}.
-          </p>
-        </div>
-      </section>
-    )}
-
-    <section class="portal">
-      <h3>Browse by type</h3>
-      <div class="body">
-        <ul>
-          {browse.map(([label, total, href]) => (
-            <li>
-              {href ? <a href={href}>{label}</a> : label} — {total.toLocaleString("en-US")}
-            </li>
-          ))}
-        </ul>
-      </div>
-    </section>
-
-    <section class="portal">
-      <h3>Explore</h3>
-      <div class="body">
-        <ul>
-          <li>
-            <a href="/episodes/">Episode guide</a>, by series, season and era
-          </li>
-          <li>
-            <a href="/ships/">Starship registry</a>, by class, operator and status
-          </li>
-          <li>
-            <a href="/timeline/">Timeline</a>, in in-universe or broadcast order
-          </li>
-        </ul>
-      </div>
-    </section>
-  </div>
+  <script
+    type="application/json"
+    id="onday-data"
+    set:html={JSON.stringify(aired).replace(/</g, "\\u003c")}
+  />
 </Base>
+
+<script>
+  // "Aired on this day" for the visitor's own date (the page was built on another day), with
+  // tabs for the two days either side.
+  type Aired = [year: string, label: string, title: string, href: string | null];
+  const data = JSON.parse(document.getElementById("onday-data")!.textContent!) as Record<
+    string,
+    Aired[]
+  >;
+  const tabs = document.getElementById("onday-tabs")!;
+  const list = document.getElementById("onday-list")!;
+  const heading = document.getElementById("onday-title")!;
+  const key = (d: Date) =>
+    `${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  const long = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long" });
+  const short = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short" });
+
+  const el = (tag: string, cls: string, text: string, href?: string) => {
+    const node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (href) node.setAttribute("href", href);
+    node.textContent = text;
+    return node;
+  };
+  const row = (...cells: HTMLElement[]) => {
+    const li = document.createElement("li");
+    li.append(...cells);
+    return li;
+  };
+  const show = (day: Date) => {
+    heading.textContent = long.format(day);
+    const entries = data[key(day)] ?? [];
+    list.replaceChildren(
+      ...entries.map(([year, label, title, href]) =>
+        row(
+          el("span", "yr", year),
+          el("span", "sr", label),
+          href ? el("a", "", title, href) : el("span", "", title),
+        ),
+      ),
+    );
+    if (entries.length === 0)
+      list.append(row(el("span", "none", "Nothing in this snapshot first aired on this day.")));
+    for (const b of tabs.querySelectorAll<HTMLButtonElement>("button"))
+      b.setAttribute("aria-pressed", String(b.dataset.key === key(day)));
+  };
+
+  const today = new Date();
+  for (let offset = -2; offset <= 2; offset++) {
+    const day = new Date(today.getFullYear(), today.getMonth(), today.getDate() + offset);
+    const button = el("button", "", short.format(day));
+    button.setAttribute("type", "button");
+    button.dataset.key = key(day);
+    button.addEventListener("click", () => show(day));
+    tabs.append(button);
+  }
+  tabs.hidden = false;
+  show(today);
+</script>

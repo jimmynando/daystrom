@@ -1,19 +1,24 @@
 ---
 /**
- * Layout for one record's page: title, tagline, the infobox (slot "infobox") beside the
- * article, and a generated one-line summary, labelled as generated because STAPI has no prose.
+ * Layout for one record's page: title and subtitle, then the article with the infobox (slot
+ * "infobox") floated beside it, and a right-hand column with the contents (slot "toc") and where
+ * the data comes from. The one-line summary is labelled as generated because STAPI has no prose.
  */
 import Base from "./Base.astro";
+import { formatDate } from "../lib/format";
 
 interface Props {
   title: string;
   kind: string;
+  /** Shown after the kind under the title, e.g. "Human · Starfleet". */
+  subtitle?: string | null;
   summary?: string | null;
   /** Type for the search filter, if it should differ from `kind` (e.g. every person is "Person"). */
   searchType?: string;
 }
 
-const { title, kind, summary, searchType = kind } = Astro.props;
+const { title, kind, subtitle, summary, searchType = kind } = Astro.props;
+const built = formatDate(new Date().toISOString().slice(0, 10));
 ---
 
 <Base title={title} description={summary ?? undefined}>
@@ -26,17 +31,29 @@ const { title, kind, summary, searchType = kind } = Astro.props;
   >
     <h1>{title}</h1>
     <div class="tagline" data-pagefind-ignore>
-      {kind} · From Daystrom, the Star Trek database
+      {[kind, subtitle].filter(Boolean).join(" · ")}
     </div>
-    <slot name="infobox" />
-    {summary && (
-      <>
-        <p class="lead">{summary}</p>
-        <p class="generated" data-pagefind-ignore>
-          This summary is generated from structured data.
-        </p>
-      </>
-    )}
-    <slot />
+    <div class="article-grid">
+      <div class="article-body">
+        <slot name="infobox" />
+        {summary && (
+          <>
+            <p class="lead">{summary}</p>
+            <p class="generated" data-pagefind-ignore>
+              This summary is generated from structured data.
+            </p>
+          </>
+        )}
+        <slot />
+      </div>
+      <aside class="side" data-pagefind-ignore>
+        <slot name="toc" />
+        <h4>Data</h4>
+        <div class="data">
+          Built {built} from a STAPI snapshot. Facts come from Memory Alpha (CC BY-NC).{" "}
+          <a href="/attribution/">Attribution</a>
+        </div>
+      </aside>
+    </div>
   </article>
 </Base>

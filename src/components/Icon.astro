@@ -1,0 +1,22 @@
+---
+/** A Lucide icon (see src/lib/icons.ts), drawn in the current text colour. Decorative by default. */
+import { ICONS, type IconName } from "../lib/icons";
+
+interface Props {
+  name: IconName;
+  class?: string;
+  /** Accessible name; leave out when the icon sits next to text that says the same. */
+  label?: string;
+}
+
+const { name, class: extra, label } = Astro.props;
+---
+
+<svg
+  class:list={["icon", `icon-${name}`, extra]}
+  viewBox="0 0 24 24"
+  aria-hidden={label ? undefined : "true"}
+  aria-label={label}
+  role={label ? "img" : undefined}
+  set:html={ICONS[name]}
+/>

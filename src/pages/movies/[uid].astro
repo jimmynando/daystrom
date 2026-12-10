@@ -74,7 +74,7 @@ const summary =
     )}
   </Infobox>
 
-  <Toc items={[characters.length > 0 && "Characters", cast.length > 0 && "Cast"]} />
+  <Toc slot="toc" items={[characters.length > 0 && "Characters", cast.length > 0 && "Cast"]} />
 
   {characters.length > 0 && (
     <Section title="Characters">

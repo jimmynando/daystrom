@@ -59,7 +59,7 @@ const summary = kinds.length
     <InfoRow label="Starships" value={ships.length || null} />
   </Infobox>
 
-  <Toc items={[ships.length > 0 && "Starships", characters.length > 0 && "Members"]} />
+  <Toc slot="toc" items={[ships.length > 0 && "Starships", characters.length > 0 && "Members"]} />
 
   {ships.length > 0 && (
     <Section title="Starships">

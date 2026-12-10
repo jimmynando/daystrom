@@ -125,7 +125,10 @@ const summary =
     <InfoRow label="Films" value={movieCount || null} />
   </Infobox>
 
-  <Toc items={[characters.length > 0 && "Characters played", ...byRole.map((r) => r.heading)]} />
+  <Toc
+    slot="toc"
+    items={[characters.length > 0 && "Characters played", ...byRole.map((r) => r.heading)]}
+  />
 
   {characters.length > 0 && (
     <Section title="Characters played">

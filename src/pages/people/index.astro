@@ -1,0 +1,14 @@
+---
+import AzIndex from "../../components/AzIndex.astro";
+import { loadDb } from "../../lib/data";
+import { count } from "../../lib/format";
+
+const db = await loadDb();
+const uids = [...new Set([...db.records.performer.keys(), ...db.staff.keys()])];
+---
+
+<AzIndex
+  title="People"
+  tagline={`${count(uids.length, "person", "people")}: performers, writers and directors`}
+  uids={uids}
+/>

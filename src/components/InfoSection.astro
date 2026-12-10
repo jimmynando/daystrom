@@ -1,10 +1,12 @@
 ---
-/** A sub-heading row inside an infobox, such as "Production". */
+/** A sub-heading row inside an infobox, such as "Production", centred between two rules. */
 interface Props {
   title: string;
 }
 ---
 
 <tr class="ib-section" data-pagefind-ignore>
-  <th colspan="2">{Astro.props.title}</th>
+  <th colspan="2">
+    <span>{Astro.props.title}</span>
+  </th>
 </tr>
